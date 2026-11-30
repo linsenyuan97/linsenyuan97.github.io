@@ -1020,41 +1020,50 @@ function mergeBookInfoFront_(target,source){
   ['title','author','publishDate','publisher'].forEach(function(k){ if(!target[k]&&source[k])target[k]=source[k]; });
   return target;
 }
-async function fetchBook(isbn){
+// Google Books 的兩種查法（不加/加 country=TW）平行送出，不用排隊一個一個等
+async function fetchGoogle_(isbn){
   let google=null;
-  // 1. Google Books (前端直連, 速度最快)
-  for(const extra of ['','&country=TW']){
+  const attempts=['','&country=TW'].map(async function(extra){
     try{
       const ctrl=new AbortController();
       const tid=setTimeout(()=>ctrl.abort(),3000);
       const r=await fetch('https://www.googleapis.com/books/v1/volumes?q=isbn:'+isbn+extra+'&key='+GOOGLE_KEY,{signal:ctrl.signal});
       clearTimeout(tid);
       const j=await r.json();
-      if(j.items&&j.items.length){
-        for(const it of j.items){
-          const v=it.volumeInfo||{};
-          const cand={title:v.title||'',author:(v.authors||[]).join('、'),publishDate:v.publishedDate||'',publisher:v.publisher||''};
-          if(hasCJK(cand.title)&&(!google||scoreBookInfo_(cand)>scoreBookInfo_(google)))google=cand;
-          else if(!google&&cand.title)google=cand;
-        }
-      }
-    }catch(e){}
+      return j.items||[];
+    }catch(e){return [];}
+  });
+  const itemLists=await Promise.all(attempts);
+  for(const it of itemLists.flat()){
+    const v=it.volumeInfo||{};
+    const cand={title:v.title||'',author:(v.authors||[]).join('、'),publishDate:v.publishedDate||'',publisher:v.publisher||''};
+    if(hasCJK(cand.title)&&(!google||scoreBookInfo_(cand)>scoreBookInfo_(google)))google=cand;
+    else if(!google&&cand.title)google=cand;
   }
-  // 2. 只要目前資料還不完整（沒書名、或有欄位空白），就繼續打後端補
-  //    （後端會比對三民／敦煌兩個中文書店的資料，挑內容比較完整的，再視情況用 Google Books 補洞），
-  //    不能 Google 隨便查到一個書名、卻放著作者／出版社／出版日期空白就直接用。
-  let backendRes=null;
-  const incomplete=!google||!google.title||!google.author||!google.publishDate||!google.publisher;
-  if(backend&&incomplete){
-    try{
-      const ctrl=new AbortController();
-      const tid=setTimeout(()=>ctrl.abort(),8000);
-      const r=await fetch(backend+'?action=lookup&isbn='+isbn,{signal:ctrl.signal});
-      clearTimeout(tid);
-      const j=await r.json();
-      if(j&&j.title)backendRes={title:j.title,author:j.author||'',publishDate:j.publishDate||'',publisher:j.publisher||''};
-    }catch(e){}
-  }
+  return google;
+}
+async function fetchBackend_(isbn){
+  if(!backend)return null;
+  try{
+    const ctrl=new AbortController();
+    const tid=setTimeout(()=>ctrl.abort(),8000);
+    const r=await fetch(backend+'?action=lookup&isbn='+isbn,{signal:ctrl.signal});
+    clearTimeout(tid);
+    const j=await r.json();
+    if(j&&j.title)return{title:j.title,author:j.author||'',publishDate:j.publishDate||'',publisher:j.publisher||''};
+  }catch(e){}
+  return null;
+}
+async function fetchBook(isbn){
+  // Google Books 常常查不到繁體中文書，如果排隊等它查完才決定要不要問後端，會白白多等一輪。
+  // 改成兩邊一起起跑：Google 資料如果已經齊全就直接用、不用等後端；
+  // 不齊全的話，後端本來就已經在背景跑了，直接接著等它，不會重新從頭花時間才開始問後端。
+  const googlePromise=fetchGoogle_(isbn);
+  const backendPromise=fetchBackend_(isbn);
+
+  const google=await googlePromise;
+  const googleComplete=!!(google&&hasCJK(google.title)&&google.author&&google.publishDate&&google.publisher);
+  const backendRes=googleComplete?null:await backendPromise;
   // 後端資料通常比 Google 直連完整（多來源比對合併過），優先當主結果，Google 直連結果拿來補洞
   let best=(backendRes&&hasCJK(backendRes.title))?backendRes:((google&&hasCJK(google.title))?google:(backendRes||google));
   best=mergeBookInfoFront_(mergeBookInfoFront_({},best),backendRes);
@@ -1281,7 +1290,7 @@ function bookCard(b,removable){
   let meta='<div class="meta">'
     +(b.author?('作者　<span class="mval">'+esc(b.author)+'</span><br>'):'')
     +(b.publishDate?('出版日期　<span class="mval">'+esc(fmtDate(b.publishDate))+'</span><br>'):'')
-    +(!removable&&b.filedDate?('管理者上架日期　<span class="mval">'+esc(fmtDate(b.filedDate))+'</span><br>'):'')
+    +(!removable&&(b.listedDate||b.filedDate)?('管理者上架日期　<span class="mval">'+esc(fmtDate(b.listedDate||b.filedDate))+'</span><br>'):'')
     +(removable&&b.publisher?('出版社　<span class="mval">'+esc(b.publisher)+'</span><br>'):'')
     +(removable&&b.filedDate?('建檔日期　<span class="mval">'+esc(fmtDate(b.filedDate))+'</span>'):'')
     +'</div>';
