@@ -573,14 +573,14 @@ body.is-admin .brand-title{color:var(--pine)!important;text-shadow:none}
 .stamp-cell.rej .sc-st.sc-reason{display:block;padding:4px 8px;border-radius:8px;background:#FEF3C7;border:1px solid #FCD34D;color:#92400E}
 /* 任務三：卡片縮小、兩格一排，減少整體高度 */
 .stamp-card .stamp-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.stamp-card .stamp-cell{padding:6px;gap:7px}
+.stamp-card .stamp-cell{padding:6px;gap:6px;overflow:hidden}
 .stamp-card .sc-thumb{width:46px;height:46px;border-radius:8px}
 .stamp-card .sc-thumb .santa{width:40px;height:40px}
 .stamp-card .sc-main{gap:4px}
 .stamp-card .stamp-cell b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stamp-card .sc-st{font-size:11px;line-height:1.4}
 .stamp-card .stamp-cell.rej .sc-st.sc-reason{padding:3px 6px;border-radius:6px}
-.stamp-card .stamp-cell .btn{height:32px;font-size:13px;padding:0 4px;white-space:nowrap}
+.stamp-card .stamp-cell .btn{min-height:32px;height:auto;font-size:12px;line-height:1.25;padding:4px 5px;white-space:normal;max-width:100%}
 .stamp-card .stamp{width:36px;height:36px;font-size:12px;border-width:2.5px;align-self:flex-start;margin:0}
 .stamp-card .sc-thumb{position:relative}
 .lsy-seal{position:absolute;right:1px;bottom:1px;width:50%;height:50%;transform:rotate(-14deg);opacity:.92;animation:sealIn .45s cubic-bezier(.34,1.6,.64,1) both}
@@ -793,8 +793,15 @@ body.is-admin .brand-title{color:var(--pine)!important;text-shadow:none}
   80%{transform:translate(50%, 50%) rotate(-15deg) scale(1.04)}
   100%{transform:translate(50%, 50%) rotate(-14deg) scale(1);opacity:.94}
 }
-.preview-wrap{position:relative;display:inline-block;max-width:100%;margin:0 auto}
-.preview-wrap .photo-corner-stamp{width:86px;height:86px}
+.preview-wrap{position:relative;display:block;width:fit-content;max-width:100%;margin:12px auto 12px}
+.preview-wrap .preview{margin:0}
+.preview-wrap .photo-corner-stamp{width:72px;height:72px;right:10px;bottom:10px;transform:rotate(-14deg);animation:previewStampDrop .5s cubic-bezier(.2,.9,.3,1.2) forwards}
+@keyframes previewStampDrop{
+  0%{transform:rotate(-32deg) scale(2.2);opacity:0}
+  60%{transform:rotate(-12deg) scale(.94);opacity:1}
+  80%{transform:rotate(-15deg) scale(1.04)}
+  100%{transform:rotate(-14deg) scale(1);opacity:.94}
+}
 
 /* ===== Replay Buttons & Done Snowman ===== */
 .t3-replay-btn{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.45);color:#fff;font-size:12px;font-weight:700;padding:5px 12px;border-radius:20px;cursor:pointer;backdrop-filter:blur(4px);transition:all .2s;z-index:5;display:flex;align-items:center;gap:4px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
@@ -2351,12 +2358,32 @@ async function mockPostRun(event, p){
     if(!pending && st.attempts >= 5) throw new Error('「' + spot.name + '」上傳次數已達上限（5 次），請洽物業櫃檯');
     const id = 'photo' + (mock.seq++);
     mock.photos[id] = await mockShrinkPhoto(p.photo);
-    const variant = spot.taskId === 3 ? mockVariant(p.variant) : 'normal';
-    let aiResult = '未檢查', aiReason = '';
-    if(spot.taskId === 3 && variant === 'easter'){
-      const hint = await detectGnomeColorHint(p.photo);
-      if(hint === 'easter'){ aiResult = '彩蛋版'; aiReason = '示範偵測：符合綠色彩蛋版(+2)'; }
-      else if(hint === 'normal'){ aiResult = '一般版'; aiReason = '⚠ 示範偵測：照片偏紅色一般版'; }
+    let variant = 'normal', aiResult = '未檢查', aiReason = '';
+    if(spot.taskId === 3){
+      const EASTER_LIMIT_DEMO = 1;
+      const fullSt = mockStatus(key);
+      const easterUsed = Object.keys(fullSt).reduce((n, k) => {
+        const idNum = Number(k), e = fullSt[k];
+        return (idNum >= 31 && idNum !== spot.id && e && (e.status === '通過' || e.status === '待審核') && e.variant === 'easter') ? n + 1 : n;
+      }, 0);
+      if(easterUsed >= EASTER_LIMIT_DEMO){
+        variant = 'normal'; aiResult = '未檢查'; aiReason = `本戶彩蛋已達上限（${EASTER_LIMIT_DEMO} 個），不再送 AI`;
+      }else{
+        const rawV = String(p.variant || '').trim().toLowerCase();
+        if(rawV === 'easter' || rawV === '彩蛋版' || rawV === 'normal' || rawV === '一般版'){
+          variant = mockVariant(rawV);
+          if(variant === 'easter'){
+            const hint = await detectGnomeColorHint(p.photo);
+            if(hint === 'easter'){ aiResult = '彩蛋版'; aiReason = '示範偵測：符合綠色彩蛋版(+2)'; }
+            else if(hint === 'normal'){ aiResult = '一般版'; aiReason = '⚠ 示範偵測：照片偏紅色一般版'; }
+          }
+        }else{
+          const hint = await detectGnomeColorHint(p.photo);
+          if(hint === 'easter'){ variant = 'easter'; aiResult = '彩蛋版'; aiReason = '示範自動歸類：符合綠色彩蛋版(+2)'; }
+          else if(hint === 'normal'){ variant = 'normal'; aiResult = '一般版'; aiReason = '示範自動歸類：紅色一般版(+1)'; }
+          else{ variant = 'normal'; aiResult = '無法判斷'; aiReason = '示範模式色彩不明顯，先計一般版(+1)'; }
+        }
+      }
     }
     if(pending){
       // 待審中重傳：蓋掉同一筆（舊照片刪除）
@@ -2366,7 +2393,9 @@ async function mockPostRun(event, p){
       mock.rows.push({row:mock.rows.length+2, time:Date.now(), addrKey:key, addr:fullAddr(a), name:p.name, spotId:spot.id, taskId:spot.taskId, spotName:spot.name,
         photoId:id, aiResult, aiReason, status:'待審核', note:'', hash, device:p.deviceId || '', variant});
     }
-    const res = mockStatusRes(a); res.replaced = !!pending; return res;
+    const res = mockStatusRes(a); res.replaced = !!pending;
+    if(spot.taskId === 3){ res.variant = variant; res.pts = variant === 'easter' ? 2 : 1; res.aiResult = aiResult; }
+    return res;
   }
   if(event === 'admin_review'){
     const r = mock.rows.find(x => x.row === Number(p.row));
@@ -3961,7 +3990,7 @@ function renderTask3Card(t, st, cfg_obj){
     const rs = entry.reason;
     const stTag = c === 'ok' ? `<em class="sc-st sc-ok">✓ 已集章${varBadge}</em>` : c === 'pend' ? `<em class="sc-st">審核中${varBadge}</em>` : c === 'rej' ? `<em class="sc-st sc-reason">⚠ 未通過原因：${esc(rs || '請重新拍照上傳')}</em>` : '';
     const action = c === 'ok' ? ''   // 已集（通過）的格子不能再上傳；照片右下角蓋林森苑圓章
-      : isOpen ? `<button class="btn" type="button" data-spot="${sp.id}">${c === 'pend' ? '換一張照片' : c === 'rej' ? '重新上傳' : '📷 拍照／選照片'}</button>` : '';
+      : isOpen ? `<button class="btn" type="button" data-spot="${sp.id}">${c === 'pend' ? '換一張照片' : c === 'rej' ? '重新上傳' : '上傳照片'}</button>` : '';
     return `<div class="stamp-cell ${c}" data-cell="${sp.id}">
       <div class="sc-thumb">${mine ? `<img src="${mine}" alt="${esc(name)} 的照片">` : SANTA_SVG}${c === 'ok' ? LSY_SEAL_SVG : ''}</div>
       <div class="sc-main"><b>${esc(name)}</b>${stTag}${action}</div>
@@ -4894,31 +4923,14 @@ function makeAiThumb(dataUrl){
 
 function showUploadDialog(spot, photo){
   let busy = false;
-  let variant = (status && status[spot.id] && status[spot.id].variant === 'easter') ? 'easter' : 'normal';
-  let colorHint = 'unknown';
   const isT3 = spot.taskId === 3;
   const root = $('sheetRoot');
-  const varPickHtml = isT3 ? `
-    <div style="font-size:12.5px;font-weight:900;color:var(--pine-dark);margin-top:10px;text-align:left">請選擇拍到的款式：</div>
-    <div class="t3-var-pick" id="t3VarPick">
-      <button type="button" class="t3-var-btn${variant === 'normal' ? ' on' : ''}" data-v="normal">
-        <img src="images/task3_normal.jpg?v=20261208" alt="一般版">
-        <div><b>🎁 一般版（紅色）</b><small>計 1 個進度</small></div>
-      </button>
-      <button type="button" class="t3-var-btn${variant === 'easter' ? ' on' : ''}" data-v="easter">
-        <img src="images/task3_easter.jpg?v=20261208" alt="彩蛋版">
-        <div><b>🌟 彩蛋版（綠色）</b><small>✨ 1 個抵 2 個！</small></div>
-      </button>
-    </div>
-    <div class="t3-color-hint hidden" id="t3ColorHint"></div>
-  ` : '';
   root.innerHTML = `<div class="sheet-mask" id="sheetMask"><div class="sheet" role="dialog" aria-modal="true" aria-label="照片">
     <h3>${esc(spot.name)}</h3>
     <div class="preview-wrap">
       <img id="preview" class="preview${photo ? '' : ' hidden'}" alt="照片預覽"${photo ? ` src="${photo}"` : ''}>
       <div class="photo-corner-stamp${photo ? '' : ' hidden'}" id="previewStamp">${LIN_SEN_YUAN_STAMP_SVG}</div>
     </div>
-    ${varPickHtml}
     <div class="btn3">
       <button class="btn cancel" id="cancelBtn" type="button">取消</button>
       <button class="btn ghost" id="retakeBtn" type="button">重拍／重選</button>
@@ -4927,36 +4939,6 @@ function showUploadDialog(spot, photo){
   </div></div>`;
   document.body.style.overflow = 'hidden';
   const close = () => { if(busy) return; root.innerHTML = ''; document.body.style.overflow = ''; };
-  const updateHint = () => {
-    const box = $('t3ColorHint');
-    if(!box || !isT3) return;
-    if(colorHint === 'easter' && variant === 'normal'){
-      box.className = 't3-color-hint tip';
-      box.textContent = '💡 偵測到照片有綠色元素！若拍到「彩蛋版」，記得改點右邊「彩蛋版」可抵 2 個喔！';
-    }else if(colorHint === 'normal' && variant === 'easter'){
-      box.className = 't3-color-hint warn';
-      box.textContent = '⚠ 照片看起來偏紅色一般版，請確認是否為綠色彩蛋版（管理端審核時會依實物核對）';
-    }else if(colorHint === 'easter' && variant === 'easter'){
-      box.className = 't3-color-hint tip';
-      box.textContent = '🌟 已選「彩蛋版」：送出後立即計入 2 個進度（1 個抵 2 個）！';
-    }else{
-      box.className = 't3-color-hint hidden';
-      box.textContent = '';
-    }
-  };
-  const runColorCheck = async url => {
-    if(!isT3 || !url) return;
-    colorHint = await detectGnomeColorHint(url);
-    updateHint();
-  };
-  if(isT3){
-    root.querySelectorAll('.t3-var-btn').forEach(b => b.onclick = () => {
-      variant = b.dataset.v;
-      root.querySelectorAll('.t3-var-btn').forEach(x => x.classList.toggle('on', x === b));
-      updateHint();
-    });
-    if(photo) runColorCheck(photo);
-  }
   $('cancelBtn').onclick = close;
   $('sheetMask').addEventListener('click', e => { if(e.target.id === 'sheetMask') close(); });
   $('retakeBtn').onclick = () => {
@@ -4969,7 +4951,6 @@ function showUploadDialog(spot, photo){
         $('preview').src = photo;
         $('preview').classList.remove('hidden'); const ps = $('previewStamp'); if(ps) ps.classList.remove('hidden');
         $('sendBtn').disabled = false;
-        runColorCheck(photo);
       }catch(err){ toast(err.message, true); }
     };
     inp.click();
@@ -4981,24 +4962,28 @@ function showUploadDialog(spot, photo){
     $('sendBtn').disabled = true; $('cancelBtn').disabled = true; $('retakeBtn').disabled = true;
     try{
       const aiPhoto = isT3 ? await makeAiThumb(photo) : '';
-      const res = await apiPostWithProgress('submit', {hao:me.hao, lou:me.lou, zhi:me.zhi, name:me.name, spotId:spot.id, photo, aiPhoto, variant, deviceId:deviceId(), demo:IS_DEMO},
+      const res = await apiPostWithProgress('submit', {hao:me.hao, lou:me.lou, zhi:me.zhi, name:me.name, spotId:spot.id, photo, aiPhoto, deviceId:deviceId(), demo:IS_DEMO},
         (stage, pct) => {
           const b = $('sendBtn'); if(!b) return;
           b.innerHTML = stage === 'upload' ? `<span class="spin"></span>上傳中 ${pct}%` : '<span class="spin"></span>處理中…';
         });
       setBound();   // 記下這支手機最近一次上傳的戶別和時間
+      const srvEntry = res && res.status && res.status[spot.id];
+      const finalVariant = (srvEntry && srvEntry.variant) || (res && res.variant) || 'normal';
+      const finalPts = (srvEntry && srvEntry.pts) || (res && res.pts) || (finalVariant === 'easter' ? 2 : 1);
       if(res && res.status && (!res.status[spot.id] || !res.status[spot.id].status)){
-        res.status[spot.id] = { status: '待審核', attempts: Math.max(1, (res.status[spot.id] && res.status[spot.id].attempts ? res.status[spot.id].attempts : 0) + 1), variant, pts: variant === 'easter' ? 2 : 1 };
+        res.status[spot.id] = { status: '待審核', attempts: Math.max(1, (res.status[spot.id] && res.status[spot.id].attempts ? res.status[spot.id].attempts : 0) + 1), variant: finalVariant, pts: finalPts };
       }
       applyStatus(res);
       if(res.duplicate) toast(`這張照片剛剛已經送出過了，不用重複上傳`);
       else{
         if(HAND_IN[spot.taskId]) showHandInDialog(spot);
+        else if(isT3 && finalVariant === 'easter') toast('🌟 偵測到「彩蛋版」小物！1 個直接抵 2 個進度！');
         const th = await makeThumb(photo); if(th) saveMyPhoto(spot.id, th);
       }
       busy = false; close();
       renderProgress();
-      if(!res.duplicate && spot.taskId === 3) playT3UploadAnim(spot.id, variant === 'easter' ? 2 : 1);
+      if(!res.duplicate && spot.taskId === 3) playT3UploadAnim(spot.id, finalPts);
       if(!res.duplicate && !HAND_IN[spot.taskId]) maybeShowWaitReview();
     }catch(err){
       busy = false;
