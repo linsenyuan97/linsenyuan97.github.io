@@ -129,6 +129,15 @@ th{color:var(--ink-soft);font-size:12px}
 .rv-toolbar{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}
 .rv-toolbar .filters{flex:1;margin:0}
 .rv-toolbar select{width:auto;height:36px;font-size:14px;padding:0 10px}
+.rv-unit-group{background:var(--surface);border:1.5px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-card);padding:12px;margin-bottom:14px}
+.rv-unit-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:10px;margin-bottom:10px;border-bottom:1.5px dashed var(--line)}
+.rv-unit-info{min-width:0;flex:1}
+.rv-unit-title{font-size:17px;font-weight:900;color:var(--pine-dark);line-height:1.3}
+.rv-unit-title span{font-size:14px;font-weight:700;color:var(--ink);margin-left:6px}
+.rv-unit-sub{font-size:12px;color:var(--ink-soft);margin-top:2px;font-weight:700}
+.rv-unit-ok{width:auto;height:38px;padding:0 14px;font-size:13.5px;border-radius:10px;background:var(--pine);flex-shrink:0}
+.rv-unit-cards{display:flex;flex-direction:column;gap:10px}
+.rv-unit-cards .rv-card{margin-bottom:0;box-shadow:none;border-color:#EAE3D5;background:#FCFBF7}
 .rv-card{display:flex;flex-direction:column;gap:10px;padding:14px;position:relative}
 .rv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:2px}
 .rv-head .rv-st{margin:0}
@@ -585,6 +594,24 @@ body.is-admin .brand-title{color:var(--pine)!important;text-shadow:none}
 .stamp-card .sc-thumb{position:relative}
 .lsy-seal{position:absolute;right:1px;bottom:1px;width:50%;height:50%;transform:rotate(-14deg);opacity:.92;animation:sealIn .45s cubic-bezier(.34,1.6,.64,1) both}
 @keyframes sealIn{from{transform:rotate(-14deg) scale(1.8);opacity:0}to{transform:rotate(-14deg) scale(1);opacity:.92}}
+.t3-ref-box{margin-bottom:12px}
+.t3-stat-row{text-align:center;margin:2px 0 12px}
+.t3-count{font-size:15px;font-weight:900;color:var(--pine-dark)}
+.t3-count b{font-size:24px;color:var(--berry)}
+.t3-goal-red{margin-top:4px;font-size:14px;font-weight:900;color:#DC2626}
+.t3-upload-btn{height:48px;font-size:16px}
+.t3-shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.t3-shot{position:relative;aspect-ratio:1/1;border-radius:12px;padding:0;border:2px solid var(--line);overflow:hidden;background:var(--pine-light);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.t3-shot img{width:100%;height:100%;object-fit:cover;display:block}
+.t3-shot .santa{width:62%;height:62%}
+.t3-shot.ok{border-color:var(--pine)}
+.t3-shot.pend{border-color:#F2B94B}
+.t3-shot.rej{border-color:#DC2626}
+.t3-shot.rej img,.t3-shot.rej .santa{opacity:.65}
+.t3-shot .lsy-seal{right:4px;bottom:4px;width:52%;height:52%;pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.22))}
+.t3-seal{position:absolute;right:4px;bottom:4px;width:54%;height:54%;transform:rotate(-14deg);opacity:.94;pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.22));animation:sealIn .45s cubic-bezier(.34,1.6,.64,1) both}
+.t3-seal-tl{position:absolute;left:4px;top:4px;width:46%;height:46%;transform:rotate(-10deg);opacity:.95;pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.22));animation:sealIn .45s cubic-bezier(.34,1.6,.64,1) both}
+.t3-rej-box{margin-top:10px}
 .stamp-card .sc-st.sc-ok{color:var(--pine)}
 .rej-reason{margin:-2px 0 2px;padding:10px 12px;border-radius:10px;background:#FEF3C7;border:1px solid #FCD34D;color:#92400E;font-size:14px;font-weight:700;line-height:1.55}
 .stamp-cell.ok{border-color:var(--pine);background:var(--pine-light)}
@@ -2405,6 +2432,24 @@ async function mockPostRun(event, p){
     if(p.variant !== undefined && p.variant !== '') r.variant = mockVariant(p.variant);
     return {ok:true};
   }
+  if(event === 'admin_review_unit'){
+    const key = cleanAddrKey(p.addrKey);
+    const seen = {};
+    let hasSeen = false;
+    (Array.isArray(p.items) ? p.items : []).forEach(it => {
+      if(it && Number(it.row) >= 2){ seen[Number(it.row)] = String(it.photoId || ''); hasSeen = true; }
+    });
+    const targets = mock.rows.filter(r => {
+      if(cleanAddrKey(r.addrKey, r.addr) !== key || r.status !== '待審核') return false;
+      if(hasSeen){
+        if(seen[r.row] === undefined) return false;
+        if(seen[r.row] && r.photoId !== seen[r.row]) throw new Error('住戶剛剛重新上傳了照片，請重新整理後確認新照片');
+      }
+      return true;
+    });
+    targets.forEach(r => { r.status = '通過'; r.note = ''; });
+    return {ok:true, count:targets.length};
+  }
   if(event === 'admin_ai_check'){
     const r = mock.rows.find(x => x.row === Number(p.row));
     if(!r) throw new Error('找不到這筆資料');
@@ -3964,55 +4009,95 @@ function getTask3UnlockedPts(){
   }, 0);
 }
 
-// 任務三：集章卡，一個地點一格、兩格一排（地點名稱只是代號，看縮圖就知道自己拍過哪裡）
-// 每格：左邊縮圖（未上傳＝聖誕老人頭像；審核中／通過＝自己傳的照片縮圖），右邊地點、狀態／未通過原因、綠色按鈕
+// 任務三：直接展示紅／綠小物參考圖（點圖可放大），搭配單一上傳按鈕＋下方實拍照蓋章縮圖列
 // 林森苑圓章（任務三集章通過時，蓋在照片右下角）
 const LSY_SEAL_SVG = `<svg class="lsy-seal" viewBox="0 0 40 40" role="img" aria-label="林森苑集章">
-  <circle cx="20" cy="20" r="18.2" fill="rgba(255,255,255,.7)" stroke="#B91C1C" stroke-width="3"/>
+  <circle cx="20" cy="20" r="18.2" fill="rgba(255,255,255,.82)" stroke="#B91C1C" stroke-width="3"/>
   <circle cx="20" cy="20" r="14" fill="none" stroke="#B91C1C" stroke-width="1.2"/>
   <text x="20" y="24.3" text-anchor="middle" font-size="11.5" font-weight="900" fill="#B91C1C" font-family="'Noto Sans TC','Microsoft JhengHei',sans-serif" letter-spacing="-1">林森苑</text>
 </svg>`;
+function t3EasterSealSvg(cls){
+  return `<svg class="${cls || 't3-seal'}" viewBox="0 0 44 44" role="img" aria-label="彩蛋版 +2">
+    <circle cx="22" cy="22" r="20" fill="rgba(255,251,235,.88)" stroke="#D97706" stroke-width="3"/>
+    <circle cx="22" cy="22" r="15.5" fill="none" stroke="#D97706" stroke-width="1.2" stroke-dasharray="2.5 1.8"/>
+    <text x="22" y="18.5" text-anchor="middle" font-size="9" font-weight="900" fill="#B45309" font-family="'Noto Sans TC','Microsoft JhengHei',sans-serif">🌟彩蛋</text>
+    <text x="22" y="31" text-anchor="middle" font-size="13" font-weight="900" fill="#B45309" font-family="'Noto Sans TC','Microsoft JhengHei',sans-serif">+2</text>
+  </svg>`;
+}
+const T3_PLUS1_SEAL_SVG = `<svg class="t3-seal" viewBox="0 0 44 44" role="img" aria-label="已集 +1">
+  <circle cx="22" cy="22" r="20" fill="rgba(227,241,231,.88)" stroke="#14532D" stroke-width="2.8"/>
+  <circle cx="22" cy="22" r="15.5" fill="none" stroke="#14532D" stroke-width="1.1"/>
+  <text x="22" y="18.5" text-anchor="middle" font-size="9" font-weight="900" fill="#14532D" font-family="'Noto Sans TC','Microsoft JhengHei',sans-serif">已集</text>
+  <text x="22" y="31" text-anchor="middle" font-size="13" font-weight="900" fill="#14532D" font-family="'Noto Sans TC','Microsoft JhengHei',sans-serif">+1</text>
+</svg>`;
+const T3_REJ_SEAL_SVG = `<svg class="t3-seal" viewBox="0 0 44 44" role="img" aria-label="退回">
+  <circle cx="22" cy="22" r="20" fill="rgba(254,226,226,.92)" stroke="#DC2626" stroke-width="3"/>
+  <circle cx="22" cy="22" r="15.5" fill="none" stroke="#DC2626" stroke-width="1.2"/>
+  <text x="22" y="19" text-anchor="middle" font-size="10" font-weight="900" fill="#B91C1C" font-family="'Noto Sans TC','Microsoft JhengHei',sans-serif">⚠ 退回</text>
+  <text x="22" y="30.5" text-anchor="middle" font-size="8.5" font-weight="900" fill="#B91C1C" font-family="'Noto Sans TC','Microsoft JhengHei',sans-serif">點擊重傳</text>
+</svg>`;
 function renderTask3Card(t, st, cfg_obj){
   const need = (cfg_obj && cfg_obj.t3Need) || 6;
+  const maxGoal = t.spots.length;
   const isOpen = !!(cfg_obj && cfg_obj.open);
   const pts = t.spots.reduce((sum, sp) => sum + ((st[sp.id] || {}).status === '通過' ? spotPts(st[sp.id]) : 0), 0);
   const pend = t.spots.reduce((sum, sp) => sum + ((st[sp.id] || {}).status === '待審核' ? spotPts(st[sp.id]) : 0), 0);
   // 只要上傳一個（待審核或通過）就解鎖組裝動畫（彩蛋版一次解鎖 2 個），不用等審核通過
   const unlockedPts = pts + pend;
-  const cells = t.spots.map((sp, i) => {
+
+  const uploaded = t.spots.filter(sp => (st[sp.id] || {}).status);
+  const nextSpot = t.spots.find(sp => !(st[sp.id] || {}).status) || t.spots.find(sp => (st[sp.id] || {}).status === '退回');
+  const rejReasons = [];
+  const shotsHtml = uploaded.map((sp, idx) => {
     const entry = st[sp.id] || {};
     const x = entry.status || '';
     const c = x === '通過' ? 'ok' : x === '待審核' ? 'pend' : x === '退回' ? 'rej' : '';
     const isEaster = (c === 'ok' || c === 'pend') && entry.variant === 'easter';
-    const varBadge = isEaster ? '<span class="sc-var">🌟 彩蛋 +2</span>' : '';
-    const name = sp.name || ('小物地點' + 'ABCDEFGHIJ'[i]);
-    const mine = c === 'ok' || c === 'pend' ? getMyPhoto(sp.id) : '';
-    const rs = entry.reason;
-    const stTag = c === 'ok' ? `<em class="sc-st sc-ok">✓ 已集章${varBadge}</em>` : c === 'pend' ? `<em class="sc-st">審核中${varBadge}</em>` : c === 'rej' ? `<em class="sc-st sc-reason">⚠ 未通過原因：${esc(rs || '請重新拍照上傳')}</em>` : '';
-    const action = c === 'ok' ? ''   // 已集（通過）的格子不能再上傳；照片右下角蓋林森苑圓章
-      : isOpen ? `<button class="btn" type="button" data-spot="${sp.id}">${c === 'pend' ? '換一張照片' : c === 'rej' ? '重新上傳' : '上傳照片'}</button>` : '';
-    return `<div class="stamp-cell ${c}" data-cell="${sp.id}">
-      <div class="sc-thumb">${mine ? `<img src="${mine}" alt="${esc(name)} 的照片">` : SANTA_SVG}${c === 'ok' ? LSY_SEAL_SVG : ''}</div>
-      <div class="sc-main"><b>${esc(name)}</b>${stTag}${action}</div>
-    </div>`;
+    const mine = getMyPhoto(sp.id);
+    if(c === 'rej') rejReasons.push(`第 ${idx + 1} 張未通過：${esc(entry.reason || '請重新拍照上傳')}`);
+    const seals = c === 'ok'
+      ? (isEaster ? t3EasterSealSvg('t3-seal-tl') : '') + LSY_SEAL_SVG
+      : c === 'pend'
+        ? (isEaster ? t3EasterSealSvg('t3-seal') : T3_PLUS1_SEAL_SVG)
+        : T3_REJ_SEAL_SVG;
+    const inner = `${mine ? `<img src="${mine}" alt="小物照片 ${idx + 1}">` : SANTA_SVG}${seals}`;
+    if(c !== 'ok' && isOpen){
+      return `<button type="button" class="t3-shot ${c} stamp-cell" data-cell="${sp.id}" data-spot="${sp.id}" aria-label="${c === 'rej' ? '未通過，點擊重傳' : '點擊換一張照片'}">${inner}</button>`;
+    }
+    const zoomCap = c === 'ok' ? (isEaster ? '✓ 已集章・🌟 彩蛋版 (+2)' : '✓ 已集章 (+1)') : '任務三小物照片';
+    return `<button type="button" class="t3-shot ${c} stamp-cell" data-cell="${sp.id}"${mine ? ` onclick="openPropZoom(this.dataset.zoomSrc, this.dataset.zoomCap)" data-zoom-src="${mine}" data-zoom-cap="${zoomCap}"` : ' disabled'}>${inner}</button>`;
   }).join('');
+
   // 上方：A／B／C 三棟前的雪人，每上傳一個信物就解鎖拼上對應部位（不用等審核通過）
   const preview = !!(cfg_obj && cfg_obj.preview);
-  const cappedPts = Math.min(unlockedPts, 10);
+  const cappedPts = Math.min(unlockedPts, maxGoal);
   const scene = `<div class="t3-scene"${preview ? '' : ' id="t3scene"'} style="height:170px">
     <div class="t3-scene-stars">${starfieldSvg()}</div>
-    ${unlockedPts >= 10 ? '<div class="t3-aurora t3-aurora-active">' + auroraSvg() + '</div>' : ''}
+    ${unlockedPts >= maxGoal ? '<div class="t3-aurora t3-aurora-active">' + auroraSvg() + '</div>' : ''}
     <div class="t3-buildings">${buildingSceneSvg()}</div>
     <div class="t3-snowman">${snowmanSvg(cappedPts)}</div>
     <div class="t3-ground"></div>
-    ${unlockedPts > 0 && !preview ? `<button type="button" class="t3-replay-btn" onclick="replaySnowman(${cappedPts}, '#t3scene')" aria-label="重播雪人組裝動畫">▶ 重播組裝 (${cappedPts}/10)</button>` : ''}
+    ${unlockedPts > 0 && !preview ? `<button type="button" class="t3-replay-btn" onclick="replaySnowman(${cappedPts}, '#t3scene')" aria-label="重播雪人組裝動畫">▶ 重播組裝 (${cappedPts}/${maxGoal})</button>` : ''}
   </div>`;
+
+  const uploadBtn = isOpen
+    ? (nextSpot
+        ? `<button class="btn t3-upload-btn" type="button" data-spot="${nextSpot.id}">📷 拍照／選照片（小物照片）</button>`
+        : `<button class="btn t3-upload-btn" type="button" disabled>✓ 已上傳全部 ${maxGoal} 張小物照片</button>`)
+    : '';
+  const rejHtml = rejReasons.length
+    ? `<div class="rej-reason t3-rej-box">⚠ ${rejReasons.join('<br>⚠ ')}（點擊紅印照片可重傳）</div>`
+    : '';
+
   return `${scene}<div class="stamp-card">
-    <div class="stamp-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
-      <span>已集 <b>${unlockedPts}</b>／${need} 個${pts > 0 ? `（已通過 ${pts} 個${pend ? `・${pend} 個審核中` : ''}）` : pend ? `（${pend} 個審核中）` : ''}${pts >= need ? '・任務完成！' : unlockedPts >= need ? '・已集滿！' : ''}</span>
-      <button type="button" class="chip on" onclick="showPropDialog(3)" style="margin:0;font-size:12px;padding:3px 10px;background:#14532D;color:#FDE68A;border:none;border-radius:999px;cursor:pointer">🔍 小物長什麼樣子？</button>
+    <div class="t3-ref-box">${propSvg(3)}</div>
+    <div class="t3-stat-row">
+      <div class="t3-count">已集 <b>${unlockedPts}</b>／${maxGoal} 個</div>
+      <div class="t3-goal-red">🔥 集滿 ${need} 個即可完成任務！（點上方圖片可放大）</div>
     </div>
-    <div class="stamp-grid">${cells}</div>
+    ${uploadBtn}
+    ${shotsHtml ? `<div class="t3-shots">${shotsHtml}</div>` : ''}
+    ${rejHtml}
   </div>`;
 }
 
@@ -4078,7 +4163,7 @@ function propSvg(taskId){
   if(taskId === 3){
     // 任務三：聖誕尋寶小物參考圖（一般版紅色＋彩蛋版綠色實拍美照，可點擊放大）
     return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center">
-      <button type="button" data-zoom-src="images/task3_normal.jpg?v=20261208" data-zoom-cap="🎁 一般版（紅色）・每找到 1 個計 1 個" style="background:#fff;border:1.5px solid #E5E7EB;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;cursor:zoom-in;text-align:center;font-family:inherit">
+      <button type="button" onclick="openPropZoom(this.dataset.zoomSrc, this.dataset.zoomCap || '')" data-zoom-src="images/task3_normal.jpg?v=20261208" data-zoom-cap="🎁 一般版（紅色）・每找到 1 個計 1 個" style="background:#fff;border:1.5px solid #E5E7EB;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;cursor:zoom-in;text-align:center;font-family:inherit">
         <div style="position:relative;width:100%">
           <img src="images/task3_normal.jpg?v=20261208" alt="一般版聖誕小物（紅色款）" style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;display:block">
           <span style="position:absolute;right:5px;bottom:5px;background:rgba(0,0,0,.58);color:#fff;font-size:10.5px;padding:2px 6px;border-radius:999px;font-weight:700">🔍 放大</span>
@@ -4086,7 +4171,7 @@ function propSvg(taskId){
         <span style="display:inline-block;margin:0 auto;padding:3px 10px;border-radius:999px;background:#FEE2E2;color:#991B1B;font-size:12px;font-weight:900">🎁 一般版（紅色）</span>
         <span style="font-size:11.5px;color:#6B7280;font-weight:700">每找到 1 個計 1 個</span>
       </button>
-      <button type="button" data-zoom-src="images/task3_easter.jpg?v=20261208" data-zoom-cap="🌟 彩蛋版（綠色）・1 個抵 2 個一般版！" style="background:#FFFBEB;border:2px solid #F59E0B;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 10px rgba(245,158,11,0.18);cursor:zoom-in;text-align:center;font-family:inherit">
+      <button type="button" onclick="openPropZoom(this.dataset.zoomSrc, this.dataset.zoomCap || '')" data-zoom-src="images/task3_easter.jpg?v=20261208" data-zoom-cap="🌟 彩蛋版（綠色）・1 個抵 2 個一般版！" style="background:#FFFBEB;border:2px solid #F59E0B;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 10px rgba(245,158,11,0.18);cursor:zoom-in;text-align:center;font-family:inherit">
         <div style="position:relative;width:100%">
           <img src="images/task3_easter.jpg?v=20261208" alt="彩蛋版聖誕小物（綠色款）" style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;display:block">
           <span style="position:absolute;right:5px;bottom:5px;background:rgba(0,0,0,.58);color:#fff;font-size:10.5px;padding:2px 6px;border-radius:999px;font-weight:700">🔍 放大</span>
@@ -5126,9 +5211,24 @@ const unitOfRow = r => {
   return u || '';
 };
 
+function groupReviewByUnit(rows){
+  const groups = [];
+  const byKey = {};
+  rows.forEach(r => {
+    const key = cleanAddrKey(r.addrKey, r.addr) || String(r.addr || r.row);
+    if(!byKey[key]){
+      byKey[key] = { key, unit: unitOfRow(r), rows: [] };
+      groups.push(byKey[key]);
+    }
+    byKey[key].rows.push(r);
+  });
+  return groups;
+}
+
 function reviewList(){
-  return adminRows.filter(r => r.status !== '已取代'
+  const filtered = adminRows.filter(r => r.status !== '已取代'
     && (adminFilter === '全部' || r.status === adminFilter));
+  return groupReviewByUnit(filtered).reduce((all, g) => all.concat(g.rows), []);
 }
 
 function renderReview(){
@@ -5137,6 +5237,7 @@ function renderReview(){
   const cnt = s => base.filter(r => r.status === s).length;
   const filters = ['待審核', '通過', '退回', '全部'];
   const list = reviewList();
+  const groups = groupReviewByUnit(list);
   body.innerHTML = `<div class="rv-toolbar">
       <div class="filters">${filters.map(f => `<button class="chip${adminFilter === f ? ' on' : ''}" data-f="${f}">${ST_LABEL[f] || f}${f !== '全部' ? '（' + cnt(f) + '）' : ''}</button>`).join('')}</div>
     </div>
@@ -5144,37 +5245,68 @@ function renderReview(){
     <div id="rvList"></div>`;
   body.querySelectorAll('.filters .chip').forEach(b => b.onclick = () => { adminFilter = b.dataset.f; renderReview(); });
   const holder = $('rvList');
-  list.forEach(r => {
-    const el = document.createElement('div');
-    el.className = 'card rv-card';
-    el.innerHTML = `
-      <div class="rv-head">
-        <span class="rv-st ${ST_CLASS[r.status]}">${ST_LABEL[r.status] || esc(r.status)}</span>
-        <span class="rv-meta-top">${fmtTime(r.time)}${r.nth > 1 ? `<span class="rv-nth">第 ${r.nth} 次上傳</span>` : ''}</span>
+  groups.forEach(g => {
+    const allUnitRows = base.filter(x => (cleanAddrKey(x.addrKey, x.addr) || String(x.addr || x.row)) === g.key);
+    const unitPend = allUnitRows.filter(x => x.status === '待審核');
+    const unitOk = allUnitRows.filter(x => x.status === '通過');
+    const unitRej = allUnitRows.filter(x => x.status === '退回');
+    const names = Array.from(new Set(allUnitRows.map(x => String(x.name || '').trim()).filter(Boolean)));
+    const statParts = [
+      unitPend.length ? `待審 ${unitPend.length} 張` : '',
+      unitOk.length ? `已通過 ${unitOk.length} 張` : '',
+      unitRej.length ? `未通過 ${unitRej.length} 張` : ''
+    ].filter(Boolean).join('・');
+    const showUnitOk = (adminFilter === '待審核' || adminFilter === '全部') && unitPend.length > 0;
+
+    const grpEl = document.createElement('div');
+    grpEl.className = 'rv-unit-group';
+    grpEl.innerHTML = `
+      <div class="rv-unit-bar">
+        <div class="rv-unit-info">
+          <div class="rv-unit-title">🏠 ${esc(g.unit)}${names.length ? `<span>${esc(names.join('、'))}</span>` : ''}</div>
+          <div class="rv-unit-sub">${statParts}</div>
+        </div>
+        ${showUnitOk ? `<button type="button" class="btn rv-unit-ok">✓ 本戶待審全通過（${unitPend.length}）</button>` : ''}
       </div>
-      <div class="rv-body">
-        <div class="rv-left">
-          <button class="thumb" type="button" aria-label="放大照片">載入中…</button>
+      <div class="rv-unit-cards"></div>`;
+    holder.appendChild(grpEl);
+
+    const bulkBtn = grpEl.querySelector('.rv-unit-ok');
+    if(bulkBtn) bulkBtn.onclick = () => approveUnit(g.key, g.unit, unitPend, bulkBtn);
+
+    const cardsHolder = grpEl.querySelector('.rv-unit-cards');
+    g.rows.forEach(r => {
+      const el = document.createElement('div');
+      el.className = 'card rv-card';
+      el.innerHTML = `
+        <div class="rv-head">
+          <span class="rv-st ${ST_CLASS[r.status]}">${ST_LABEL[r.status] || esc(r.status)}</span>
+          <span class="rv-meta-top">${fmtTime(r.time)}${r.nth > 1 ? `<span class="rv-nth">第 ${r.nth} 次上傳</span>` : ''}</span>
         </div>
-        <div class="rv-right">
-          <div class="rv-unit">${esc(unitOfRow(r))}</div>
-          <div class="rv-name">${esc(r.name)}</div>
-          <div class="rv-task">${esc(r.spotName)}${variantBadge(r)}</div>
-          ${aiBadgeHtml(r)}
-          ${dupWarn(r)}
-          ${r.note ? `<div class="rv-meta">備註：${esc(r.note)}</div>` : ''}
-          <div class="rv-actions">${reviewBtns(r)}</div>
-          ${t3SubActionsHtml(r)}
-        </div>
-      </div>`;
-    holder.appendChild(el);
-    const thumb = el.querySelector('.thumb');
-    thumb.onclick = () => openViewer(r.row);
-    loadPhoto(r.photoId).then(url => {
-      if(url) thumb.innerHTML = `<img src="${url}" alt="">`;
-      else thumb.textContent = '無照片';
-    }).catch(() => { thumb.textContent = '載入失敗'; });
-    bindReviewBtns(el, r, () => renderReview());
+        <div class="rv-body">
+          <div class="rv-left">
+            <button class="thumb" type="button" aria-label="放大照片">載入中…</button>
+          </div>
+          <div class="rv-right">
+            <div class="rv-unit">${esc(unitOfRow(r))}</div>
+            <div class="rv-name">${esc(r.name)}</div>
+            <div class="rv-task">${esc(r.spotName)}${variantBadge(r)}</div>
+            ${aiBadgeHtml(r)}
+            ${dupWarn(r)}
+            ${r.note ? `<div class="rv-meta">備註：${esc(r.note)}</div>` : ''}
+            <div class="rv-actions">${reviewBtns(r)}</div>
+            ${t3SubActionsHtml(r)}
+          </div>
+        </div>`;
+      cardsHolder.appendChild(el);
+      const thumb = el.querySelector('.thumb');
+      thumb.onclick = () => openViewer(r.row);
+      loadPhoto(r.photoId).then(url => {
+        if(url) thumb.innerHTML = `<img src="${url}" alt="">`;
+        else thumb.textContent = '無照片';
+      }).catch(() => { thumb.textContent = '載入失敗'; });
+      bindReviewBtns(el, r, () => renderReview());
+    });
   });
 }
 
@@ -5354,6 +5486,42 @@ function askRejectReason(r){
   });
 }
 
+async function reloadAdminRows(msg){
+  try{
+    const fresh = (await apiGet('admin_list', {key:adminKey})).rows;
+    adminRows.splice(0, adminRows.length, ...fresh);
+    toast(msg, true);
+    return true;
+  }catch(e2){ toast(e2.message, true); return false; }
+}
+
+async function approveUnit(addrKey, unitLabel, pendRows, btn){
+  if(!pendRows || !pendRows.length) return;
+  const hasWarn = pendRows.some(x => (x.dup && x.dup.length) || x.aiResult === '不符' || x.aiResult === '疑似翻拍');
+  if(hasWarn && !confirm(`${unitLabel} 的待審照片內含「重複照片」或「AI 提示異常」，確定仍要全部審核通過嗎？`)){
+    return;
+  }
+  const orig = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '審核中…';
+  try{
+    const res = await apiPost('admin_review_unit', {
+      key: adminKey,
+      addrKey,
+      items: pendRows.map(x => ({ row: x.row, photoId: x.photoId }))
+    });
+    pendRows.forEach(x => { x.status = '通過'; x.note = ''; });
+    toast(`✓ ${unitLabel} 已全部通過（${res.count !== undefined ? res.count : pendRows.length} 張）`);
+    renderReview();
+  }catch(e){
+    btn.disabled = false; btn.innerHTML = orig;
+    if(/重新上傳|取代/.test(e.message)){
+      if(await reloadAdminRows('住戶剛剛重新上傳了照片，已刷新清單，請再確認')) renderReview();
+      return;
+    }
+    toast(e.message, true);
+  }
+}
+
 async function review(r, newStatus, btn){
   let note = '';
   if(newStatus === '退回'){
@@ -5372,13 +5540,11 @@ async function review(r, newStatus, btn){
     btn.disabled = false;
     if(/重新上傳|取代/.test(e.message)){
       // 重新抓清單，同一筆會換成住戶的新照片，留在原處重新審核
-      try{
-        const fresh = (await apiGet('admin_list', {key:adminKey})).rows;
-        const nr = fresh.find(x => x.row === r.row);
-        adminRows.splice(0, adminRows.length, ...fresh);
-        toast('住戶剛剛重新上傳了照片，已換成新照片，請重新審核', true);
+      if(await reloadAdminRows('住戶剛剛重新上傳了照片，已換成新照片，請重新審核')){
+        const nr = adminRows.find(x => x.row === r.row);
         return nr ? 'reload' : 'done';
-      }catch(e2){ toast(e2.message, true); return false; }
+      }
+      return false;
     }
     toast(e.message, true); return false;
   }
