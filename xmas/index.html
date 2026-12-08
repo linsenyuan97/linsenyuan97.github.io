@@ -78,6 +78,16 @@ select:focus,input:focus{outline:none;border-color:var(--pine)}
 .spot:first-of-type{border-top:none}
 .spot-no{width:34px;height:34px;border-radius:50%;background:var(--pine-light);color:var(--pine-dark);font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .spot.ok .spot-no{background:var(--pine);color:#fff}
+/* 任務卡片＝禮物盒（紅色＝還沒通過、綠色＝已通過） */
+.gb-list{background:#0F3D21;margin:12px -16px -16px;padding:6px 16px 20px;border-radius:0 0 var(--radius) var(--radius)}
+.fin-body.gb-list{margin:8px 0 0;border-radius:12px}
+.spot.giftbox{position:relative;background:#FBF8F0;border:3px solid #B91C1C;border-top:none;border-radius:0 0 12px 12px;margin-top:58px;padding:20px 12px 14px}
+.spot.giftbox.ok{border-color:#15803D}
+.gb-top{position:absolute;left:-8px;right:-8px;top:-24px;height:24px;pointer-events:none}
+.gb-lid{position:absolute;inset:0;background:#B91C1C;border-radius:8px 8px 3px 3px;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+.spot.ok .gb-lid{background:#15803D}
+.gb-lid::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:16px;margin-left:-8px;background:#F2B94B}
+.gb-bow{position:absolute;left:50%;top:-34px;width:150px;height:56px;transform:translateX(-50%);filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
 .spot-main{flex:1;min-width:0}
 .spot-name{font-size:16px;font-weight:700}
 .spot-hint{font-size:14px;color:var(--ink-soft);margin:2px 0 3px}
@@ -2744,17 +2754,17 @@ function showIntroDialog(isWarmupView = false){
       if(t.spots){
         // Task3 warmup: show simplified snowman preview (0 parts)
         const t3WarmupHtml = `${renderTask3Card(t, {}, {t3Need:(cfg && cfg.t3Need) || 6, open:false, preview:true})}`;
-        return `<div class="spot task3">
+        return `<div class="spot task3 giftbox">${giftTop(t.id)}
           <div class="spot-head">
-            <div class="spot-main"><div class="spot-name">${title}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
+            <div class="spot-main"><div class="spot-name">${esc(t.name)}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
           </div>
           ${t3WarmupHtml}
         </div>`;
             }
       const scene = TASK_SCENE[t.id];
-      return `<div class="spot">
+      return `<div class="spot giftbox">${giftTop(t.id)}
         <div class="spot-head">
-          <div class="spot-main"><div class="spot-name">${title}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
+          <div class="spot-main"><div class="spot-name">${esc(t.name)}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
         </div>
         <div class="spot-scene${scene ? '' : ' plain'}" aria-label="${title}">
           ${scene ? `<img class="spot-img" src="${scene}" alt="" loading="lazy" onerror="this.remove()">` : ''}
@@ -3798,6 +3808,18 @@ function applyStatus(r){
 
 /* ============ 六大任務 ============ */
 const TASK_CN = '一二三四五六';
+// 任務卡片＝禮物盒：上方盒蓋＋金色緞帶，蝴蝶結中間的結寫「任務○」（左右兩個耳朵是空心的緞帶圈）
+function giftTop(n){
+  return `<div class="gb-top" aria-hidden="true"><div class="gb-lid"></div>
+    <svg class="gb-bow" viewBox="0 0 150 56">
+      <path d="M55 22 C36 2 6 4 8 20 C10 36 38 34 55 26Z M49 21.5 C37 10 17 10 17 20 C17 28 36 28 49 24Z" fill="#F2B94B" fill-rule="evenodd" stroke="#B45309" stroke-width="1.6"/>
+      <path d="M95 22 C114 2 144 4 142 20 C140 36 112 34 95 26Z M101 21.5 C113 10 133 10 133 20 C133 28 114 28 101 24Z" fill="#F2B94B" fill-rule="evenodd" stroke="#B45309" stroke-width="1.6"/>
+      <path d="M62 30 L52 54 L60 49 L65 55 L70 31Z" fill="#E7A93A" stroke="#B45309" stroke-width="1"/>
+      <path d="M88 30 L98 54 L90 49 L85 55 L80 31Z" fill="#E7A93A" stroke="#B45309" stroke-width="1"/>
+      <rect x="45" y="11" width="60" height="24" rx="12" fill="#FBBF24" stroke="#B45309" stroke-width="1.8"/>
+      <text x="75" y="28" text-anchor="middle" font-size="13" font-weight="900" fill="#0F3D21" font-family="'Noto Sans TC','Microsoft JhengHei',sans-serif">任務${TASK_CN[n - 1]}</text>
+    </svg></div>`;
+}
 // 示意圖：現有的社區照片可用的先放上去，沒有的任務只顯示插圖（缺少的照片之後補）
 
 /* ============ 林森苑專屬聖誕認證印章（蓋在照片右下角，1/4圓跨角） ============ */
@@ -4225,17 +4247,17 @@ function buildTaskPreviewHtml(){
     if(t.spots){
       // 任務三：雪人拼圖卡（靜態預覽，0部位）
       const t3PreviewHtml = `${renderTask3Card(t, {}, {t3Need:(cfg && cfg.t3Need) || 6, open:false, preview:true})}`;
-      return `<div class="spot task3">
+      return `<div class="spot task3 giftbox">${giftTop(t.id)}
         <div class="spot-head">
-          <div class="spot-main"><div class="spot-name">${title}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
+          <div class="spot-main"><div class="spot-name">${esc(t.name)}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
         </div>
         ${t3PreviewHtml}
       </div>`;
     }
     const scene = TASK_SCENE[t.id];
-    return `<div class="spot">
+    return `<div class="spot giftbox">${giftTop(t.id)}
       <div class="spot-head">
-        <div class="spot-main"><div class="spot-name">${title}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
+        <div class="spot-main"><div class="spot-name">${esc(t.name)}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
       </div>
       <div class="spot-scene${scene ? '' : ' plain'}" aria-label="${title}">
         ${scene ? `<img class="spot-img" src="${scene}" alt="" loading="lazy" onerror="this.remove()">` : ''}
@@ -4250,7 +4272,7 @@ function buildTaskPreviewHtml(){
       <div class="progress">${bars}</div>
     </div>
   </div>
-  <div style="margin-top:4px">${blocks}</div>`;
+  <div class="gb-list">${blocks}</div>`;
 }
 
 
@@ -4429,10 +4451,10 @@ function renderProgress(){
     if(t.spots){
       // 任務三：雪人拼圖卡（10個spot = 10個雪人部位）
       const t3Html = renderTask3Card(t, st, cfg);
-      return `<div class="spot task3${s.state === 'ok' ? ' ok' : ''}">
+      return `<div class="spot task3 giftbox${s.state === 'ok' ? ' ok' : ''}">${giftTop(t.id)}
         <div class="spot-head">
           <div class="spot-no ${ui.cls}">${s.state === 'ok' ? '已完成' : ui.badge}</div>
-          <div class="spot-main"><div class="spot-name">${title}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
+          <div class="spot-main"><div class="spot-name">${esc(t.name)}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
         </div>
         ${t3Html}
       </div>`;
@@ -4442,17 +4464,17 @@ function renderProgress(){
     // 已通過的任務不能再上傳；待審中可以重傳（取代原本那張）；未通過可以重拍／重選
     const btn = x === '待審核' ? '換一張照片' : x === '退回' ? '重新上傳' : '📷 拍照／選照片';
     const scene = TASK_SCENE[t.id];
-    return `<div class="spot${s.state === 'ok' ? ' ok' : ''}" data-tid="${t.id}">
+    return `<div class="spot giftbox${s.state === 'ok' ? ' ok' : ''}" data-tid="${t.id}">${giftTop(t.id)}
       <div class="spot-head">
         <div class="spot-no ${ui.cls}">${ui.badge}</div>
-        <div class="spot-main"><div class="spot-name">${title}${ui.chip}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
+        <div class="spot-main"><div class="spot-name">${esc(t.name)}${ui.chip}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
       </div>
       ${x === '退回' ? rejectReasonHtml((st[t.id] || {}).reason) : ''}
       <div class="spot-scene${scene ? '' : ' plain'}" aria-label="${title}">
         ${scene ? `<img class="spot-img" src="${scene}" alt="" loading="lazy" onerror="this.remove()">` : ''}
         <div class="spot-card r${t.id % 2 ? 'a' : 'b'}${mine ? ' mine' : ''}">${mine ? `<img src="${mine}" alt="${title} 的打卡照片"><div class="photo-corner-stamp">${LIN_SEN_YUAN_STAMP_SVG}</div>` : propSvg(t.id)}</div>
       </div>
-      ${x === '通過' ? '<button class="btn" type="button" disabled>✓ 已通過</button>' : cfg.open ? `<button class="btn" data-spot="${t.id}">${btn}</button>` : ''}
+      ${x === '通過' ? '' : cfg.open ? `<button class="btn" data-spot="${t.id}">${btn}</button>` : ''}
     </div>`;
   }).join('');
 
@@ -4482,7 +4504,7 @@ function renderProgress(){
         <button type="button" class="fin-toggle" id="finToggle" aria-expanded="${finMoreOpen}">
           <span>查看審核結果／繼續挑戰其他任務${moreTag ? `<small>${moreTag}</small>` : ''}</span><i aria-hidden="true">▾</i>
         </button>
-        <div class="fin-body">${blocks}</div>
+        <div class="fin-body gb-list">${blocks}</div>
       </div>`;
     $('finToggle').onclick = () => { finMoreOpen = !finMoreOpen; renderProgress(); };
     loadDoneStats();
@@ -4494,7 +4516,7 @@ function renderProgress(){
       </div>
       ${candyBtn}
     </div>
-    <div style="margin-top:4px">${blocks}</div>`;
+    <div class="gb-list">${blocks}</div>`;
   box.querySelectorAll('[data-spot]').forEach(b => { if(b.tagName === 'BUTTON') b.onclick = () => openUpload(Number(b.dataset.spot)); });
   if($('candyBtn')) $('candyBtn').onclick = async e => { if(await checkCandyBeforeClaim(e.currentTarget)) showDoneModal('confirm'); };
   if($('btnProgReplay')) $('btnProgReplay').onclick = () => showDoneModal('done');
