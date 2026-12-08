@@ -163,8 +163,6 @@ th{color:var(--ink-soft);font-size:12px}
 .rv-sub-btn{height:30px;padding:0 10px;border-radius:8px;border:1.5px solid var(--line);background:#fff;color:var(--ink-soft);font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
 .rv-sub-btn:hover{border-color:var(--pine);color:var(--pine-dark)}
 .rv-sub-btn.easter-switch{border-color:#F59E0B;background:#FFFBEB;color:#B45309}
-.rv-sub-btn.ai-btn{border-color:#93C5FD;background:#EFF6FF;color:#1D4ED8}
-.rv-sub-btn.ai-btn.done{border-color:#CBD5E1;background:#F8FAFC;color:var(--ink-soft)}
 .rv-var{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:900;padding:1.5px 8px;border-radius:999px;vertical-align:middle}
 .rv-var.normal{background:#FEE2E2;color:#991B1B}
 .rv-var.easter{background:#FEF3C7;color:#B45309;border:1px solid #F59E0B}
@@ -173,8 +171,6 @@ th{color:var(--ink-soft);font-size:12px}
 .rv-v-sub{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;max-width:520px;width:100%;margin:0 auto}
 .rv-v-sub .rv-sub-btn{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.35);height:34px;padding:0 12px}
 .rv-v-sub .rv-sub-btn.easter-switch{background:rgba(245,158,11,.25);border-color:#FBBF24;color:#FDE68A}
-.rv-v-sub .rv-sub-btn.ai-btn{background:rgba(59,130,246,.25);border-color:#60A5FA;color:#DBEAFE}
-.rv-v-sub .rv-sub-btn.ai-btn.done{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3);color:#E5E7EB}
 .rv-v-info .rv-ai-box{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);margin:6px auto 0;max-width:460px}
 .rv-v-info .rv-ai-done{color:#93C5FD}
 .sc-var{display:inline-block;margin-left:4px;font-size:10.5px;font-weight:900;padding:1px 6px;border-radius:999px;background:#FEF3C7;color:#B45309;border:1px solid #F59E0B}
@@ -4171,13 +4167,13 @@ function propSvg(taskId){
         <span style="display:inline-block;margin:0 auto;padding:3px 10px;border-radius:999px;background:#FEE2E2;color:#991B1B;font-size:12px;font-weight:900">🎁 一般版（紅色）</span>
         <span style="font-size:11.5px;color:#6B7280;font-weight:700">每找到 1 個計 1 個</span>
       </button>
-      <button type="button" onclick="openPropZoom(this.dataset.zoomSrc, this.dataset.zoomCap || '')" data-zoom-src="images/task3_easter.jpg?v=20261208" data-zoom-cap="🌟 彩蛋版（綠色）・1 個抵 2 個一般版！" style="background:#FFFBEB;border:2px solid #F59E0B;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 10px rgba(245,158,11,0.18);cursor:zoom-in;text-align:center;font-family:inherit">
+      <button type="button" onclick="openPropZoom(this.dataset.zoomSrc, this.dataset.zoomCap || '')" data-zoom-src="images/task3_easter.jpg?v=20261208" data-zoom-cap="🌟 彩蛋版（綠色）・1 個抵 2 個一般版！" style="background:transparent;border:none;box-shadow:none;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;cursor:zoom-in;text-align:center;font-family:inherit">
         <div style="position:relative;width:100%">
           <img src="images/task3_easter.jpg?v=20261208" alt="彩蛋版聖誕小物（綠色款）" style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;display:block">
           <span style="position:absolute;right:5px;bottom:5px;background:rgba(0,0,0,.58);color:#fff;font-size:10.5px;padding:2px 6px;border-radius:999px;font-weight:700">🔍 放大</span>
         </div>
-        <span style="display:inline-block;margin:0 auto;padding:3px 10px;border-radius:999px;background:#FEF3C7;color:#B45309;font-size:12px;font-weight:900">🌟 彩蛋版（綠色）</span>
-        <span style="font-size:11.5px;color:#B45309;font-weight:900">✨ 1 個抵 2 個一般版！</span>
+        <span style="display:inline-block;margin:0 auto;padding:3px 10px;border-radius:999px;background:#DCFCE7;color:#14532D;font-size:12px;font-weight:900">🌟 彩蛋版（綠色）</span>
+        <span style="font-size:11.5px;color:#15803D;font-weight:900">✨ 1 個抵 2 個一般版！</span>
       </button>
     </div>`;
   }
@@ -4846,6 +4842,67 @@ function maybeOpenPending(){
 // ・用 objectURL 讀圖，不先轉成 base64，大照片比較不吃記憶體、也比較快
 // ・瀏覽器畫到 canvas 時會自動依 EXIF 轉正，直拍的照片不會躺下
 // ・讀不出來（例如電腦版 Chrome 讀不了 HEIC）就給明確的處理方式
+/* ---- 照片附帶資訊：拍攝時間（EXIF）＋相似指紋（感知雜湊） ---- */
+const PHOTO_SHOT = new Map();   // 壓縮後的照片 → 讀拍攝時間的 Promise
+// 從原始 JPEG 讀 EXIF 的 DateTimeOriginal（只讀檔案前 256KB）；讀不到（截圖、LINE 存的照片、HEIC 等）回傳 ''
+async function readShotTime(file){
+  try{
+    const buf = await file.slice(0, 262144).arrayBuffer();
+    const v = new DataView(buf);
+    if(v.getUint16(0) !== 0xFFD8) return '';
+    let p = 2;
+    while(p + 4 < v.byteLength){
+      const marker = v.getUint16(p), len = v.getUint16(p + 2);
+      if(marker === 0xFFE1 && v.getUint32(p + 4) === 0x45786966){   // "Exif"
+        const t = p + 10, le = v.getUint16(t) === 0x4949;
+        const u16 = o => v.getUint16(t + o, le), u32 = o => v.getUint32(t + o, le);
+        const findTag = (ifd, tag) => { const n = u16(ifd); for(let i = 0; i < n; i++){ const e = ifd + 2 + i * 12; if(u16(e) === tag) return e; } return -1; };
+        const str = e => { const cnt = u32(e + 4), off = cnt > 4 ? u32(e + 8) : e + 8; let out = ''; for(let i = 0; i < cnt - 1; i++) out += String.fromCharCode(v.getUint8(t + off + i)); return out; };
+        const ifd0 = u32(4);
+        const ex = findTag(ifd0, 0x8769);
+        let e = ex >= 0 ? findTag(u32(ex + 8), 0x9003) : -1;          // DateTimeOriginal
+        if(e < 0) e = findTag(ifd0, 0x0132);                           // DateTime
+        if(e < 0) return '';
+        const m = str(e).match(/^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
+        return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}+08:00` : '';
+      }
+      if((marker & 0xFF00) !== 0xFF00) break;
+      p += 2 + len;
+    }
+  }catch(e){}
+  return '';
+}
+// 相似指紋（dHash）：縮成 9×8 灰階，比較左右相鄰亮度，得到 64 位元（16 個十六進位字）
+function photoPHash(dataUrl){
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      try{
+        const cv = document.createElement('canvas'); cv.width = 9; cv.height = 8;
+        const g = cv.getContext('2d'); g.drawImage(img, 0, 0, 9, 8);
+        const d = g.getImageData(0, 0, 9, 8).data;
+        const lum = i => d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114;
+        let hex = '';
+        for(let y = 0; y < 8; y++){
+          let nib = 0;
+          for(let x = 0; x < 8; x++){
+            nib = (nib << 1) | (lum(y * 9 + x) > lum(y * 9 + x + 1) ? 1 : 0);
+            if(x % 4 === 3){ hex += nib.toString(16); nib = 0; }
+          }
+        }
+        resolve(hex);
+      }catch(e){ resolve(''); }
+    };
+    img.onerror = () => resolve('');
+    img.src = dataUrl;
+  });
+}
+async function photoMeta(photo){
+  let shotTime = '';
+  try{ shotTime = await (PHOTO_SHOT.get(photo) || ''); }catch(e){}
+  return {shotTime, phash: await photoPHash(photo)};
+}
+
 function compressImage(file){
   return new Promise((resolve, reject) => {
     if(!file || !file.size) return reject(new Error('讀不到這張照片，請重新選擇或拍攝'));
@@ -4868,6 +4925,7 @@ function compressImage(file){
         let out = cv.toDataURL('image/jpeg', 0.75);
         if(out.length > 1500000) out = cv.toDataURL('image/jpeg', 0.6);   // 極少數細節很多的照片再壓一次
         URL.revokeObjectURL(url);
+        PHOTO_SHOT.set(out, readShotTime(file));   // 原檔的拍攝時間（送出時一起送，審核頁提醒「活動前拍的舊照片」）
         resolve(out);
       }catch(e){ URL.revokeObjectURL(url); fail(); }
     };
@@ -5047,7 +5105,8 @@ function showUploadDialog(spot, photo){
     $('sendBtn').disabled = true; $('cancelBtn').disabled = true; $('retakeBtn').disabled = true;
     try{
       const aiPhoto = isT3 ? await makeAiThumb(photo) : '';
-      const res = await apiPostWithProgress('submit', {hao:me.hao, lou:me.lou, zhi:me.zhi, name:me.name, spotId:spot.id, photo, aiPhoto, deviceId:deviceId(), demo:IS_DEMO},
+      const meta = await photoMeta(photo);
+      const res = await apiPostWithProgress('submit', {hao:me.hao, lou:me.lou, zhi:me.zhi, name:me.name, spotId:spot.id, photo, aiPhoto, deviceId:deviceId(), demo:IS_DEMO, shotTime:meta.shotTime, phash:meta.phash},
         (stage, pct) => {
           const b = $('sendBtn'); if(!b) return;
           b.innerHTML = stage === 'upload' ? `<span class="spin"></span>上傳中 ${pct}%` : '<span class="spin"></span>處理中…';
@@ -5328,17 +5387,18 @@ function t3SubActionsHtml(r, clsPrefix = 'rv-sub-actions'){
   const isEaster = r.variant === 'easter';
   const nextV = isEaster ? 'normal' : 'easter';
   const switchLbl = isEaster ? '🎁 改判一般版 (+1)' : '🌟 改判彩蛋版 (+2)';
-  const hasAi = !!(r.aiResult && r.aiResult !== '未檢查');
-  const aiLbl = hasAi ? '🔄 重新 AI 判斷' : '🤖 AI 判斷';
   return `<div class="${clsPrefix}">
     <button type="button" class="rv-sub-btn easter-switch" data-var="${nextV}">${switchLbl}</button>
-    <button type="button" class="rv-sub-btn ai-btn${hasAi ? ' done' : ''}" data-ai="1">${aiLbl}</button>
   </div>`;
 }
 
 // 同一張照片也被用在別戶或別的任務：提醒審核者留意（不自動退回）
 function dupWarn(r){
-  return r.dup && r.dup.length ? `<div class="rv-dup">⚠ 重複照片：與 ${r.dup.slice(0, 3).map(esc).join('、')}${r.dup.length > 3 ? ` 等 ${r.dup.length} 筆` : ''} 相同</div>` : '';
+  // 重複照片（完全相同）＋相似照片（同一戶別的地點，很像）＋舊照片（拍攝時間早於活動開始）
+  const list = (a, word) => `${a.slice(0, 3).map(esc).join('、')}${a.length > 3 ? ` 等 ${a.length} 筆` : ''}`;
+  return (r.dup && r.dup.length ? `<div class="rv-dup">⚠ 重複照片：與 ${list(r.dup)} 相同</div>` : '')
+    + (r.similar && r.similar.length ? `<div class="rv-dup">⚠ 相似照片：和本戶的 ${list(r.similar)} 很像，請確認是不是同一個地點</div>` : '')
+    + (r.oldShot ? `<div class="rv-dup">⚠ 舊照片：拍攝於 ${fmtTime(r.shotTime)}，早於活動開始</div>` : '');
 }
 
 // 通過／未通過按鈕：目前的狀態那顆顯示為已選（不能再按）
@@ -5361,20 +5421,6 @@ function bindReviewBtns(root, r, after){
       after('reload');
     }catch(e){
       b.disabled = false;
-      toast(e.message, true);
-    }
-  });
-  root.querySelectorAll('[data-ai]').forEach(b => b.onclick = async () => {
-    const orig = b.innerHTML;
-    b.disabled = true; b.innerHTML = '🤖 辨識中…';
-    try{
-      const aiPhoto = photoCache[r.photoId] ? await makeAiThumb(photoCache[r.photoId]) : '';
-      const res = await apiPost('admin_ai_check', {key:adminKey, row:r.row, aiPhoto});
-      r.aiResult = res.aiResult; r.aiReason = res.aiReason;
-      toast(`AI 判斷結果：${res.aiResult}`);
-      after('reload');
-    }catch(e){
-      b.disabled = false; b.innerHTML = orig;
       toast(e.message, true);
     }
   });
