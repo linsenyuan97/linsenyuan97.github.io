@@ -4184,21 +4184,19 @@ function propSvg(taskId){
   if(taskId === 3){
     // 任務三：聖誕尋寶小物參考圖（一般版紅色＋彩蛋版綠色實拍美照，可點擊放大）
     return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center">
-      <button type="button" onclick="openPropZoom(this.dataset.zoomSrc, this.dataset.zoomCap || '')" data-zoom-src="images/task3_normal.jpg?v=20261208" data-zoom-cap="🎁 一般版（紅色）・每找到 1 個計 1 個" style="background:#fff;border:1.5px solid #E5E7EB;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;cursor:zoom-in;text-align:center;font-family:inherit">
+      <button type="button" onclick="openPropZoom(this.dataset.zoomSrc, this.dataset.zoomCap || '')" data-zoom-src="images/task3_normal.jpg?v=20261208" data-zoom-cap="一般版" style="background:#fff;border:1.5px solid #E5E7EB;box-shadow:none;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;cursor:zoom-in;text-align:center;font-family:inherit">
         <div style="position:relative;width:100%">
           <img src="images/task3_normal.jpg?v=20261208" alt="一般版聖誕小物（紅色款）" style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;display:block">
           <span style="position:absolute;right:5px;bottom:5px;background:rgba(0,0,0,.58);color:#fff;font-size:10.5px;padding:2px 6px;border-radius:999px;font-weight:700">🔍 放大</span>
         </div>
-        <span style="display:inline-block;margin:0 auto;padding:3px 10px;border-radius:999px;background:#FEE2E2;color:#991B1B;font-size:12px;font-weight:900">🎁 一般版（紅色）</span>
-        <span style="font-size:11.5px;color:#6B7280;font-weight:700">每找到 1 個計 1 個</span>
+        <span style="display:inline-block;margin:0 auto;padding:3px 10px;border-radius:999px;background:#FEE2E2;color:#991B1B;font-size:12px;font-weight:900">一般版</span>
       </button>
-      <button type="button" onclick="openPropZoom(this.dataset.zoomSrc, this.dataset.zoomCap || '')" data-zoom-src="images/task3_easter.jpg?v=20261208" data-zoom-cap="🌟 彩蛋版（綠色）・1 個抵 2 個一般版！" style="background:#fff;border:none;box-shadow:none;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;cursor:zoom-in;text-align:center;font-family:inherit">
+      <button type="button" onclick="openPropZoom(this.dataset.zoomSrc, this.dataset.zoomCap || '')" data-zoom-src="images/task3_easter.jpg?v=20261208" data-zoom-cap="彩蛋版" style="background:#fff;border:1.5px solid #E5E7EB;box-shadow:none;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;cursor:zoom-in;text-align:center;font-family:inherit">
         <div style="position:relative;width:100%">
           <img src="images/task3_easter.jpg?v=20261208" alt="彩蛋版聖誕小物（綠色款）" style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;display:block">
           <span style="position:absolute;right:5px;bottom:5px;background:rgba(0,0,0,.58);color:#fff;font-size:10.5px;padding:2px 6px;border-radius:999px;font-weight:700">🔍 放大</span>
         </div>
-        <span style="display:inline-block;margin:0 auto;padding:3px 10px;border-radius:999px;background:#DCFCE7;color:#14532D;font-size:12px;font-weight:900">🌟 彩蛋版（綠色）</span>
-        <span style="font-size:11.5px;color:#15803D;font-weight:900">✨ 1 個抵 2 個一般版！</span>
+        <span style="display:inline-block;margin:0 auto;padding:3px 10px;border-radius:999px;background:#DCFCE7;color:#14532D;font-size:12px;font-weight:900">彩蛋版</span>
       </button>
     </div>`;
   }
