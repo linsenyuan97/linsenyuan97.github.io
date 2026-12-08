@@ -2236,7 +2236,7 @@ async function apiPost(event, payload){
 const TASKS_DEMO = [
   {id:1, name:'感謝聖誕守護神', desc:'向工作人員獻上聖誕祝福，並在大廳任一聖誕裝飾旁，與社區工作人員（物業秘書、保全或清潔人員皆可）手持活動手牌合照一張。'},
   {id:2, name:'遇見聖誕好鄰居', desc:'向鄰居獻上聖誕祝福，邀請「非同戶別」的社區鄰居，一起在社區大廳聖誕樹前手持活動手牌合照一張。'},
-  {id:3, name:'林森苑聖誕大尋寶', desc:'在社區公共區域尋找藏起來的聖誕小物！找到紅色「一般版」計 1 個，找到綠色「彩蛋版」1 個可抵 2 個（集滿 6 個點數即可完成）。公設內的小物放在靠近窗戶處，隔著玻璃就能拍，不用刷卡進入。',
+  {id:3, name:'林森苑聖誕大尋寶', desc:'在社區公共區域尋找藏起來的聖誕小物！找到紅色「一般版」計 1 個，找到綠色「彩蛋版」1 個可抵 2 個（集滿 6 個即可完成任務）。公設內的小物放在靠近窗戶處，隔著玻璃就能拍，不用刷卡進入。',
    spots:[{id:31,name:'小物地點A'},{id:32,name:'小物地點B'},{id:33,name:'小物地點C'},{id:34,name:'小物地點D'},{id:35,name:'小物地點E'},{id:36,name:'小物地點F'},{id:37,name:'小物地點G'},{id:38,name:'小物地點H'},{id:39,name:'小物地點I'},{id:40,name:'小物地點J'}]},
   {id:4, name:'聖誕紅綠穿搭秀', desc:'穿戴含有「紅色」或「綠色」元素的服飾或配件（如帽子、圍巾、髮飾、襪子等），於社區內任一角落留下穿搭照片。'},
   {id:5, name:'聖誕樹下的祝福', desc:'向大廳櫃檯索取聖誕祝福小卡，親手寫下聖誕或新年祝福並掛上大廳聖誕樹，拍下「手寫小卡片（含祝福文字）」上傳。'},
@@ -2746,7 +2746,7 @@ function showIntroDialog(isWarmupView = false){
         const t3WarmupHtml = `${renderTask3Card(t, {}, {t3Need:(cfg && cfg.t3Need) || 6, open:false, preview:true})}`;
         return `<div class="spot task3">
           <div class="spot-head">
-            <div class="spot-main"><div class="spot-name">${title}</div><div class="spot-hint">${esc(t.desc)}</div></div>
+            <div class="spot-main"><div class="spot-name">${title}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
           </div>
           ${t3WarmupHtml}
         </div>`;
@@ -2754,7 +2754,7 @@ function showIntroDialog(isWarmupView = false){
       const scene = TASK_SCENE[t.id];
       return `<div class="spot">
         <div class="spot-head">
-          <div class="spot-main"><div class="spot-name">${title}</div><div class="spot-hint">${esc(t.desc)}</div></div>
+          <div class="spot-main"><div class="spot-name">${title}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
         </div>
         <div class="spot-scene${scene ? '' : ' plain'}" aria-label="${title}">
           ${scene ? `<img class="spot-img" src="${scene}" alt="" loading="lazy" onerror="this.remove()">` : ''}
@@ -3185,9 +3185,8 @@ function showTreeProgressDialog(){
 
   let rateHtml = '';
   if(me){
-    const extraSent = sentCount > need ? ('（已送出 ' + sentCount + ' 項）') : '';
     const okMsg = okCount ? ('・已通過 ' + okCount + ' 項') : '';
-    rateHtml = '<div class="rate' + (done ? ' done' : '') + '" style="margin-bottom:8px;padding-bottom:8px"><div class="rate-main"><div class="rate-title">任務進度</div><div class="progress">' + bars + '</div><div class="rate-sub">已送出 <b>' + Math.min(sentCount, need) + '</b>／' + need + ' 項' + extraSent + okMsg + '<span>' + subMsg + '</span></div></div></div>';
+    rateHtml = '<div class="rate' + (done ? ' done' : '') + '" style="margin-bottom:8px;padding-bottom:8px"><div class="rate-main"><div class="rate-title">任務進度</div><div class="progress">' + bars + '</div><div class="rate-sub">已送出 <b>' + sentCount + '</b>／' + tasks.length + ' 項' + okMsg + '<span>' + subMsg + '</span></div></div></div>';
   }
 
   const mask = document.createElement('div');
@@ -4005,6 +4004,11 @@ function getTask3UnlockedPts(){
   }, 0);
 }
 
+function formatTaskDesc(desc){
+  return esc(desc).replace(/（集滿\s*(\d+)\s*個(?:點數)?即可完成(?:任務)?）/g,
+    '<span style="color:#DC2626;font-weight:900">（集滿 $1 個即可完成任務）</span>');
+}
+
 // 任務三：直接展示紅／綠小物參考圖（點圖可放大），搭配單一上傳按鈕＋下方實拍照蓋章縮圖列
 // 林森苑圓章（任務三集章通過時，蓋在照片右下角）
 const LSY_SEAL_SVG = `<svg class="lsy-seal" viewBox="0 0 40 40" role="img" aria-label="林森苑集章">
@@ -4089,7 +4093,6 @@ function renderTask3Card(t, st, cfg_obj){
     <div class="t3-ref-box">${propSvg(3)}</div>
     <div class="t3-stat-row">
       <div class="t3-count">已集 <b>${unlockedPts}</b>／${maxGoal} 個</div>
-      <div class="t3-goal-red">🔥 集滿 ${need} 個即可完成任務！（點上方圖片可放大）</div>
     </div>
     ${uploadBtn}
     ${shotsHtml ? `<div class="t3-shots">${shotsHtml}</div>` : ''}
@@ -4224,7 +4227,7 @@ function buildTaskPreviewHtml(){
       const t3PreviewHtml = `${renderTask3Card(t, {}, {t3Need:(cfg && cfg.t3Need) || 6, open:false, preview:true})}`;
       return `<div class="spot task3">
         <div class="spot-head">
-          <div class="spot-main"><div class="spot-name">${title}</div><div class="spot-hint">${esc(t.desc)}</div></div>
+          <div class="spot-main"><div class="spot-name">${title}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
         </div>
         ${t3PreviewHtml}
       </div>`;
@@ -4232,7 +4235,7 @@ function buildTaskPreviewHtml(){
     const scene = TASK_SCENE[t.id];
     return `<div class="spot">
       <div class="spot-head">
-        <div class="spot-main"><div class="spot-name">${title}</div><div class="spot-hint">${esc(t.desc)}</div></div>
+        <div class="spot-main"><div class="spot-name">${title}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
       </div>
       <div class="spot-scene${scene ? '' : ' plain'}" aria-label="${title}">
         ${scene ? `<img class="spot-img" src="${scene}" alt="" loading="lazy" onerror="this.remove()">` : ''}
@@ -4429,7 +4432,7 @@ function renderProgress(){
       return `<div class="spot task3${s.state === 'ok' ? ' ok' : ''}">
         <div class="spot-head">
           <div class="spot-no ${ui.cls}">${s.state === 'ok' ? '已完成' : ui.badge}</div>
-          <div class="spot-main"><div class="spot-name">${title}</div><div class="spot-hint">${esc(t.desc)}</div></div>
+          <div class="spot-main"><div class="spot-name">${title}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
         </div>
         ${t3Html}
       </div>`;
@@ -4442,7 +4445,7 @@ function renderProgress(){
     return `<div class="spot${s.state === 'ok' ? ' ok' : ''}" data-tid="${t.id}">
       <div class="spot-head">
         <div class="spot-no ${ui.cls}">${ui.badge}</div>
-        <div class="spot-main"><div class="spot-name">${title}${ui.chip}</div><div class="spot-hint">${esc(t.desc)}</div></div>
+        <div class="spot-main"><div class="spot-name">${title}${ui.chip}</div><div class="spot-hint">${formatTaskDesc(t.desc)}</div></div>
       </div>
       ${x === '退回' ? rejectReasonHtml((st[t.id] || {}).reason) : ''}
       <div class="spot-scene${scene ? '' : ' plain'}" aria-label="${title}">
@@ -4487,7 +4490,7 @@ function renderProgress(){
       <div class="rate-main">
         <div class="rate-title">任務進度</div>
         <div class="progress">${bars}</div>
-        <div class="rate-sub">已送出 <b>${Math.min(sentN, need)}</b>／${need} 項${sentN > need ? `（共送出 ${sentN} 項）` : ''}${okN ? `・已通過 ${okN} 項` : ''}<span>${subMsg}</span></div>
+        <div class="rate-sub">已送出 <b>${sentN}</b>／${tasks.length} 項${okN ? `・已通過 ${okN} 項` : ''}<span>${subMsg}</span></div>
       </div>
       ${candyBtn}
     </div>
