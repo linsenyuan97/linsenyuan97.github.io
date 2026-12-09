@@ -543,6 +543,16 @@ body.is-admin .brand-title{color:var(--pine)!important;text-shadow:none}
 .ct-cap{margin-top:6px;font-size:17px;font-weight:900}
 .ct-cap b{font-size:28px;color:var(--gold);margin:0 4px}
 .ct-sub{font-size:12px;color:#C9D8CE;margin-top:2px}
+.ct-num{font:inherit;font-size:28px;font-weight:900;color:var(--gold);margin:0 4px;padding:0 6px;background:none;border:0;border-bottom:2px dashed var(--gold);cursor:pointer;line-height:1.1}
+.dl-dialog{max-width:420px}
+.dl-dialog .btn{width:100%;height:46px}
+.dl-wrap{max-height:55vh;overflow:auto;margin:8px 0 12px;border:1px solid var(--line);border-radius:10px}
+.dl-table{width:100%;border-collapse:collapse;font-size:13px}
+.dl-table th{position:sticky;top:0;background:var(--pine-light);color:var(--pine-dark);font-weight:900;padding:8px 6px;text-align:left}
+.dl-table td{padding:8px 6px;border-top:1px solid var(--line);white-space:nowrap}
+.dl-table tr.me td{background:#FEF3C7;font-weight:900}
+.dl-table td small{margin-left:4px;padding:1px 6px;border-radius:999px;background:var(--berry);color:#fff;font-size:11px}
+.dl-wait{color:#B45309;font-weight:700}
 .fin-card{text-align:center;padding:4px 0 14px;border-bottom:1px solid var(--line)}
 .fin-title{font-size:19px;font-weight:900;color:var(--berry)}
 .fin-count{margin-top:2px;font-size:14px;color:var(--ink-soft)}
@@ -2360,7 +2370,7 @@ async function mockGet(action, p){
   if(action === 'stats'){
     const keys = [...new Set(mock.rows.filter(r => r.status !== '已取代').map(r => r.addrKey))];
     const done = keys.filter(k => { const [hao, lou, zhi] = k.split('-').map(Number); return mockStatusRes({hao, lou, zhi}).completed; }).length;
-    return {ok:true, joinCount:keys.length, doneCount:done, time:Date.now()};
+    return {ok:true, joinCount:keys.length, doneCount:done, list:[], time:Date.now()};
   }
   if(action === 'admin_list'){
     // 與後端相同：nth＝第幾次上傳；dup＝同一張照片也出現在別戶／別的任務
@@ -4424,8 +4434,30 @@ function loadDoneStats(force){
   apiGet('stats').then(r => {
     doneStats = r;
     const el = $('finTree');
-    if(el) el.innerHTML = communityTreeHtml();
+    if(el){ const keep = $('btnProgReplay'); el.innerHTML = communityTreeHtml(); if(keep) el.appendChild(keep); bindDoneListBtn(); }
   }).catch(() => {});
+}
+function bindDoneListBtn(){ const b = $('btnDoneList'); if(b) b.onclick = e => { e.stopPropagation(); showDoneListDialog(); }; }
+// 完成名單：自己這戶排第一筆，其餘依完成時間排序
+function showDoneListDialog(){
+  const list = (doneStats && doneStats.list) || [];
+  const mk = meKey();
+  const rows = list.filter(w => w.key === mk).concat(list.filter(w => w.key !== mk));
+  const t = ms => ms ? fmtTime(ms) : '';
+  const body = rows.length ? rows.map(w => `<tr class="${w.key === mk ? 'me' : ''}">
+      <td>${esc(w.unit)}${w.key === mk ? '<small>我家</small>' : ''}</td><td>${t(w.doneTime)}</td><td>${w.passTime ? t(w.passTime) : '<span class="dl-wait">審核中</span>'}</td></tr>`).join('')
+    : '<tr><td colspan="3" class="empty">還沒有住戶完成</td></tr>';
+  const ov = document.createElement('div');
+  ov.className = 'overlay show';
+  ov.innerHTML = `<div class="clear-dialog dl-dialog" role="dialog" aria-modal="true" aria-label="完成名單">
+      <h3>🎄 完成名單（${rows.length} 戶）</h3>
+      <div class="dl-wrap"><table class="dl-table"><thead><tr><th>戶號</th><th>完成時間</th><th>通過時間</th></tr></thead><tbody>${body}</tbody></table></div>
+      <button class="btn" type="button">關閉</button>
+    </div>`;
+  const close = () => ov.remove();
+  ov.onclick = e => { if(e.target === ov) close(); };
+  ov.querySelector('.btn').onclick = close;
+  document.body.appendChild(ov);
 }
 // 吊飾位置：在樹的輪廓裡用固定亂數排好，畫面每次打開都一樣；完成戶數越多，亮起的吊飾越多
 const TREE_SLOTS = (function(){
@@ -4460,7 +4492,7 @@ function communityTreeHtml(){
       ${garland}${orns}
       <polygon class="ct-star${lit ? ' on' : ''}" points="150,22 157,38 174,38 160,48 166,64 150,54 134,64 140,48 126,38 143,38" fill="#F2B94B"/>
     </svg>
-    <div class="ct-cap">${n === null ? '<span class="spin"></span>' : `目前已有 <b>${n}</b> 戶完成任務`}</div>
+    <div class="ct-cap">${n === null ? '<span class="spin"></span>' : `目前已有 <button type="button" class="ct-num" id="btnDoneList" aria-label="查看 ${n} 戶完成名單">${n}</button> 戶完成任務`}</div>
     <div class="ct-sub">每完成一戶，社區聖誕樹就多一顆吊飾 🎄</div>`;
 }
 
@@ -4552,7 +4584,9 @@ function renderProgress(){
       </div>
       <div class="fin-card">
         <div class="fin-title">🎉 恭喜完成這次聖誕尋寶任務！</div>
-        <div class="fin-count">已挑選 <b>${sentN}</b>／${tasks.length} 項</div>
+        <div class="fin-count">${okN >= need
+          ? '<span style="color:#DC2626;font-weight:900">恭禧您完成任務，可以點上方的數字，查看是否在名單中</span>'
+          : '感謝參與活動，任務目前在審核中，審核約1~2天。再到此網站確認結果'}</div>
         ${candy.claimed
           ? `<div class="fin-claimed">✓ 已於 ${fmtTime(candy.time)} 領取糖果</div>`
           : `<button class="candy-btn big" type="button" id="candyBtn">🍬 領取糖果</button>`}
@@ -4565,6 +4599,7 @@ function renderProgress(){
         <div class="fin-body gb-list">${blocks}</div>
       </div>`;
     $('finToggle').onclick = () => { finMoreOpen = !finMoreOpen; renderProgress(); };
+    bindDoneListBtn();
     loadDoneStats();
   }else box.innerHTML = `<div class="rate${done ? ' done' : ''}">
       <div class="rate-main">
