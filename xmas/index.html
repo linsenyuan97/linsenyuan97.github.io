@@ -215,6 +215,14 @@ th{color:var(--ink-soft);font-size:12px}
 .dc-task.rej em{color:var(--berry)}
 .dc-task:disabled{opacity:1;background:#F7F7F5;color:var(--ink-muted);cursor:default}
 .dc-task:not(:disabled)::after{content:"›";font-size:18px;color:var(--ink-muted);margin-left:2px}
+.rv-multi{margin:8px 0 4px;padding:8px 10px;border-radius:10px;background:#FFF7ED;border:1.5px solid #FDBA74}
+.rv-multi-tip{font-size:13px;font-weight:800;color:#C2410C;line-height:1.5}
+.rv-cands{display:flex;gap:8px;margin-top:8px;overflow-x:auto}
+.rv-cand{flex:0 0 auto;width:84px;padding:4px;border:2px solid transparent;border-radius:10px;background:#fff;cursor:pointer;text-align:center}
+.rv-cand.on{border-color:#EA580C;box-shadow:0 0 0 2px #FED7AA}
+.rv-cand-ph{display:flex;align-items:center;justify-content:center;width:72px;height:72px;margin:0 auto;border-radius:8px;overflow:hidden;background:#ECE7DA;color:var(--ink-muted);font-size:12px}
+.rv-cand-ph img{width:100%;height:100%;object-fit:cover}
+.rv-cand small{display:block;margin-top:3px;font-size:11px;line-height:1.3;color:var(--ink-soft)}
 .rv-nth{display:inline-block;margin-left:6px;padding:0 8px;border-radius:999px;background:#EEF0EC;color:var(--ink-soft);font-weight:700}
 .rv-dup{margin-top:4px;padding:4px 8px;border-radius:8px;background:var(--amber-light);color:#7C2D12;font-size:12px;font-weight:700;line-height:1.5}
 /* 放大檢視 */
@@ -5421,16 +5429,24 @@ function groupReviewByUnit(rows){
   return groups;
 }
 
+// 已補件的未通過：同一戶、同一個地點之後又上傳過（列號較大的就是之後上傳的）
+// 這種舊的未通過不算進「未通過」篩選和統計，只在「全部」裡看得到
+function isStaleReject(r, rows){
+  if(r.status !== '退回') return false;
+  const k = cleanAddrKey(r.addrKey, r.addr) || String(r.addr || r.row);
+  return rows.some(o => o.status !== '已取代' && o.spotId === r.spotId && o.row > r.row
+    && (cleanAddrKey(o.addrKey, o.addr) || String(o.addr || o.row)) === k);
+}
 function reviewList(){
   const filtered = adminRows.filter(r => r.status !== '已取代'
-    && (adminFilter === '全部' || r.status === adminFilter));
+    && (adminFilter === '全部' || (r.status === adminFilter && !isStaleReject(r, adminRows))));
   return groupReviewByUnit(filtered).reduce((all, g) => all.concat(g.rows), []);
 }
 
 function renderReview(){
   const body = $('adminBody');
   const base = adminRows.filter(r => r.status !== '已取代');
-  const cnt = s => base.filter(r => r.status === s).length;
+  const cnt = s => base.filter(r => r.status === s && !isStaleReject(r, base)).length;
   const filters = ['待審核', '通過', '退回', '全部'];
   const list = reviewList();
   const groups = groupReviewByUnit(list);
@@ -5445,14 +5461,16 @@ function renderReview(){
     const allUnitRows = base.filter(x => (cleanAddrKey(x.addrKey, x.addr) || String(x.addr || x.row)) === g.key);
     const unitPend = allUnitRows.filter(x => x.status === '待審核');
     const unitOk = allUnitRows.filter(x => x.status === '通過');
-    const unitRej = allUnitRows.filter(x => x.status === '退回');
+    const unitRej = allUnitRows.filter(x => x.status === '退回' && !isStaleReject(x, allUnitRows));
     const names = Array.from(new Set(allUnitRows.map(x => String(x.name || '').trim()).filter(Boolean)));
     const statParts = [
       unitPend.length ? `待審 ${unitPend.length} 張` : '',
       unitOk.length ? `已通過 ${unitOk.length} 張` : '',
       unitRej.length ? `未通過 ${unitRej.length} 張` : ''
     ].filter(Boolean).join('・');
-    const showUnitOk = (adminFilter === '待審核' || adminFilter === '全部') && unitPend.length > 0;
+    // 一鍵通過只處理「一格一張」的待審；同一格有多張（不同手機上傳）要審核者自己挑
+    const unitPendSingle = unitPend.filter(x => unitPend.filter(y => y.spotId === x.spotId).length === 1);
+    const showUnitOk = (adminFilter === '待審核' || adminFilter === '全部') && unitPendSingle.length > 0;
 
     const grpEl = document.createElement('div');
     grpEl.className = 'rv-unit-group';
@@ -5462,23 +5480,42 @@ function renderReview(){
           <div class="rv-unit-title">🏠 ${esc(g.unit)}${names.length ? `<span>${esc(names.join('、'))}</span>` : ''}</div>
           <div class="rv-unit-sub">${statParts}</div>
         </div>
-        ${showUnitOk ? `<button type="button" class="btn rv-unit-ok">✓ 本戶待審全通過（${unitPend.length}）</button>` : ''}
+        ${showUnitOk ? `<button type="button" class="btn rv-unit-ok">✓ 本戶待審全通過（${unitPendSingle.length}）</button>` : ''}
       </div>
       <div class="rv-unit-cards"></div>`;
     holder.appendChild(grpEl);
 
     const bulkBtn = grpEl.querySelector('.rv-unit-ok');
-    if(bulkBtn) bulkBtn.onclick = () => approveUnit(g.key, g.unit, unitPend, bulkBtn);
+    if(bulkBtn) bulkBtn.onclick = () => approveUnit(g.key, g.unit, unitPendSingle, bulkBtn);
 
     const cardsHolder = grpEl.querySelector('.rv-unit-cards');
-    g.rows.forEach(r => {
+    // 同一格有多張待審照片（不同手機上傳）：合併成一張審核卡，審核者點選要審的那張
+    const pendBySpot = {};
+    unitPend.forEach(x => (pendBySpot[x.spotId] = pendBySpot[x.spotId] || []).push(x));
+    const shownSpot = {};
+    g.rows.forEach(r0 => {
+      const cands = r0.status === '待審核' ? (pendBySpot[r0.spotId] || [r0]).slice().sort((a, b) => b.row - a.row) : [r0];
+      if(cands.length > 1){ if(shownSpot[r0.spotId]) return; shownSpot[r0.spotId] = 1; }
       const el = document.createElement('div');
       el.className = 'card rv-card';
+      cardsHolder.appendChild(el);
+      fillRvCard(el, cands[0], cands);
+    });
+  });
+}
+
+// 一張審核卡（cands＝同一格的多張待審照片；只有一張時就是一般審核卡）
+function fillRvCard(el, r, cands){
+      const multi = cands.length > 1;
       el.innerHTML = `
         <div class="rv-head">
           <span class="rv-st ${ST_CLASS[r.status]}">${ST_LABEL[r.status] || esc(r.status)}</span>
-          <span class="rv-meta-top">${fmtTime(r.time)}${r.nth > 1 ? `<span class="rv-nth">第 ${r.nth} 次上傳</span>` : ''}</span>
+          <span class="rv-meta-top">${fmtTime(r.time)}${r.nth > 1 ? `<span class="rv-nth">第 ${r.nth} 次上傳</span>` : ''}${isStaleReject(r, adminRows) ? '<span class="rv-nth">已重新上傳</span>' : ''}</span>
         </div>
+        ${multi ? `<div class="rv-multi">
+          <div class="rv-multi-tip">⚠ 「${esc(r.spotName)}」有 ${cands.length} 張待審照片（不同手機上傳），請點選要審核的照片；通過其中一張後，其餘自動取代（「本戶待審全通過」不含這一格）</div>
+          <div class="rv-cands">${cands.map(c => `<button type="button" class="rv-cand${c.row === r.row ? ' on' : ''}" data-cand="${c.row}"><span class="rv-cand-ph">…</span><small>${esc(c.name || '')}<br>${fmtTime(c.time)}</small></button>`).join('')}</div>
+        </div>` : ''}
         <div class="rv-body">
           <div class="rv-left">
             <button class="thumb" type="button" aria-label="放大照片">載入中…</button>
@@ -5494,16 +5531,23 @@ function renderReview(){
             ${t3SubActionsHtml(r)}
           </div>
         </div>`;
-      cardsHolder.appendChild(el);
       const thumb = el.querySelector('.thumb');
       thumb.onclick = () => openViewer(r.row);
       loadPhoto(r.photoId).then(url => {
         if(url) thumb.innerHTML = `<img src="${url}" alt="">`;
         else thumb.textContent = '無照片';
       }).catch(() => { thumb.textContent = '載入失敗'; });
-      bindReviewBtns(el, r, () => renderReview());
-    });
-  });
+      el.querySelectorAll('[data-cand]').forEach(b => {
+        const c = cands.find(x => x.row === Number(b.dataset.cand));
+        const ph = b.querySelector('.rv-cand-ph');
+        loadPhoto(c.photoId).then(url => { if(url) ph.innerHTML = `<img src="${url}" alt="">`; }).catch(() => {});
+        b.onclick = () => fillRvCard(el, c, cands);
+      });
+      bindReviewBtns(el, r, res => {
+        // 通過其中一張：同格其他待審照片在後端已改成「已取代」，畫面同步
+        if(multi && r.status === '通過') cands.forEach(x => { if(x !== r) x.status = '已取代'; });
+        renderReview();
+      });
 }
 
 // 任務三款式標記、AI 初審結果與按需 AI / 改判按鈕
