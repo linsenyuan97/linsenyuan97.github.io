@@ -2203,12 +2203,22 @@ let summary = null;       // {passedTasks, need, completed, candy:{claimed,time}
 let pendingSpot = QR_SPOT;
 let adminKey = '';
 
-// HAND_IN：哪些任務上傳後需要「交出信物」彈窗（目前此活動無此流程，預留空物件）
-const HAND_IN = {};
-
-// showHandInDialog：交出信物說明彈窗（HAND_IN 為空時永遠不會被呼叫，預留實作以防 ReferenceError）
+// 任務五、六：照片送出後，提醒住戶掛上小卡／交出作品（拍完照還要交實體作品）
+const HAND_IN = {5:"請將小卡掛上大廳聖誕樹", 6:"請將作品交至櫃檯"};
 function showHandInDialog(spot){
-  // 此活動無需交出信物，保留空函式以防呼叫方參照到未定義
+  const old = document.getElementById("handInMask"); if(old) old.remove();
+  const mask = document.createElement("div");
+  mask.id = "handInMask";
+  mask.className = "sheet-mask clear-mask";
+  mask.innerHTML = `<div class="clear-dialog" role="alertdialog" aria-modal="true" aria-labelledby="handInTitle">
+      <div class="muted" style="margin-bottom:6px">已送出「${esc(spot.short)}」，等待審核</div>
+      <h3 id="handInTitle" style="margin-bottom:16px;color:#B91C1C">${HAND_IN[spot.taskId]}</h3>
+      <div class="clear-btns" style="grid-template-columns:1fr"><button type="button" class="btn" id="handInOk">我知道了</button></div>
+    </div>`;
+  document.body.appendChild(mask);
+  const close = () => { mask.remove(); if(typeof maybeShowWaitReview === "function") maybeShowWaitReview(); };
+  document.getElementById("handInOk").onclick = close;
+  mask.onclick = e => { if(e.target === mask) close(); };
 }
 
 const $ = id => document.getElementById(id);
@@ -2246,7 +2256,7 @@ async function apiPost(event, payload){
 const TASKS_DEMO = [
   {id:1, name:'感謝聖誕守護神', desc:'向工作人員獻上聖誕祝福，並在大廳任一聖誕裝飾旁，與社區工作人員（物業秘書、保全或清潔人員皆可）手持活動手牌合照一張。'},
   {id:2, name:'遇見聖誕好鄰居', desc:'向鄰居獻上聖誕祝福，邀請「非同戶別」的社區鄰居，一起在社區大廳聖誕樹前手持活動手牌合照一張。'},
-  {id:3, name:'林森苑聖誕大尋寶', desc:'在社區公共區域尋找藏起來的聖誕小物！找到紅色「一般版」計 1 個，找到綠色「彩蛋版」1 個可抵 2 個（集滿 6 個即可完成任務）。公設內的小物放在靠近窗戶處，隔著玻璃就能拍，不用刷卡進入。',
+  {id:3, name:'林森苑聖誕大尋寶', desc:'在社區公共區域尋找藏起來的聖誕小物！找到紅色「一般版」計 1 個，找到綠色「彩蛋版」1 個可抵 2 個（集滿 6 個即可完成任務）。彩蛋版只有 1 個，每戶最多計 1 次。公設內的小物放在靠近窗戶處，隔著玻璃就能拍，不用刷卡進入。',
    spots:[{id:31,name:'小物地點A'},{id:32,name:'小物地點B'},{id:33,name:'小物地點C'},{id:34,name:'小物地點D'},{id:35,name:'小物地點E'},{id:36,name:'小物地點F'},{id:37,name:'小物地點G'},{id:38,name:'小物地點H'},{id:39,name:'小物地點I'},{id:40,name:'小物地點J'}]},
   {id:4, name:'聖誕紅綠穿搭秀', desc:'穿戴含有「紅色」或「綠色」元素的服飾或配件（如帽子、圍巾、髮飾、襪子等），於社區內任一角落留下穿搭照片。'},
   {id:5, name:'聖誕樹下的祝福', desc:'向大廳櫃檯索取聖誕祝福小卡，親手寫下聖誕或新年祝福並掛上大廳聖誕樹，拍下「手寫小卡片（含祝福文字）」上傳。'},
@@ -2731,7 +2741,45 @@ function maybeShowIntroDialog(){
 
 
 // 依使用者需求：照片上傳後畫面立即呈現「審核中」，無需額外彈窗打擾
-function maybeShowWaitReview(){}
+// 送出（審核中＋通過）滿 need 項跳一次、6 項全部送出再跳一次：提示等待審核，並建議加入林森苑住戶服務站 LINE
+// 每戶在這支手機記住已跳過哪一階段（4 → 6）；完成彈窗或其他視窗開著時先不跳，下次打開網頁再補
+const WAIT_SHOWN_KEY = 'ls-xmas-wait-shown';
+function maybeShowWaitReview(){
+  if(!me || !cfg || !status || document.querySelector('#doneMask, .sheet-mask, #tourMask, #introDialogMask')) return;
+  const tasks = cfg.tasks || [], need = cfg.tasksNeed || 4;
+  const states = tasks.map(t => taskState(t, status).state);
+  const sentN = states.filter(x => x === 'ok' || x === 'pend').length;
+  const okN = states.filter(x => x === 'ok').length;
+  const level = sentN >= tasks.length ? tasks.length : sentN >= need ? need : 0;
+  if(!level) return;
+  if(level === tasks.length && okN >= tasks.length) return;     // 6 項都通過了，不用再等審核
+  let shown = {};
+  try{ shown = JSON.parse(localStorage.getItem(WAIT_SHOWN_KEY) || '{}') || {}; }catch(e){}
+  const had = Number(shown[doneShownKey()]) || 0;
+  if(had >= level) return;
+  shown[doneShownKey()] = level;
+  try{ localStorage.setItem(WAIT_SHOWN_KEY, JSON.stringify(shown)); }catch(e){}
+  const all = level === tasks.length;
+  const line = cfg.lineOaId;
+  const mask = document.createElement('div');
+  mask.id = 'waitMask';
+  mask.className = 'sheet-mask clear-mask';
+  mask.innerHTML = `<div class="clear-dialog wait-dialog" role="alertdialog" aria-modal="true" aria-labelledby="waitTitle">
+      <div class="wait-icon">${all ? '🎉' : '📮'}</div>
+      <h3 id="waitTitle">${all ? `太厲害了！${tasks.length} 項任務全部送出` : `已送出 ${sentN} 項任務，等待審核`}</h3>
+      <p class="wait-desc">審核結果會顯示在每個任務卡片上，重新打開網頁就看得到。</p>
+      ${line ? `<div class="wait-line">
+        <b>想第一時間知道結果？</b>
+        <span>加入林森苑住戶服務站 LINE 並綁定門牌，審核後會通知您。</span>
+        <a class="df-line-btn" href="${lineAddUrl()}">加入林森苑住戶服務站 LINE</a>
+      </div>` : ''}
+      <div class="clear-btns" style="grid-template-columns:1fr"><button type="button" class="btn ghost" id="waitOk">我知道了</button></div>
+    </div>`;
+  document.body.appendChild(mask);
+  const close = () => mask.remove();
+  document.getElementById('waitOk').onclick = close;
+  mask.onclick = e => { if(e.target === mask) close(); };
+}
 
 function showIntroDialog(isWarmupView = false){
   const old = $('introDialogMask');
@@ -3593,7 +3641,7 @@ async function initResident(){
       renderResidentFlow();
       if(news && news.length) showReviewNews(news);
       maybeOpenPending();
-      // 已移除 maybeShowWaitReview
+      maybeShowWaitReview();   // 上次送出滿 4／6 項時沒看到提示，打開網頁時補跳一次
       hintTreeOnce();
       checkUrlAnimationParams();
     }, minDelay);
@@ -4035,8 +4083,12 @@ function getTask3UnlockedPts(){
 }
 
 function formatTaskDesc(desc){
-  return esc(desc).replace(/（集滿\s*(\d+)\s*個(?:點數)?即可完成(?:任務)?）/g,
-    '<span style="color:#DC2626;font-weight:900">（集滿 $1 個即可完成任務）</span>');
+  // 任務說明裡的重點：完成門檻用綠字，彩蛋版限制用紅字
+  return esc(desc)
+    .replace(/（集滿\s*(\d+)\s*個(?:點數)?即可完成(?:任務)?）/g,
+      '<span style="color:#15803D;font-weight:900">（集滿 $1 個即可完成任務）</span>')
+    .replace(/(彩蛋版只有\s*\d+\s*個，每戶最多計\s*\d+\s*次)/g,
+      '<span style="color:#DC2626;font-weight:900">$1</span>');
 }
 
 // 任務三：直接展示紅／綠小物參考圖（點圖可放大），搭配單一上傳按鈕＋下方實拍照蓋章縮圖列
@@ -4732,7 +4784,7 @@ function showDoneModal(view, customPts){
   mask.className = 'done-mask';
   document.body.appendChild(mask);
   document.body.style.overflow = 'hidden';
-  const close = () => { mask.remove(); document.body.style.overflow = ''; };
+  const close = () => { mask.remove(); document.body.style.overflow = ''; setTimeout(maybeShowWaitReview, 300); };   // 關掉完賽彈窗後，再補跳「已送出 N 項，等待審核」
   mask.onclick = e => { if(e.target === mask) close(); };
 
   const renderDone = () => {
