@@ -562,6 +562,7 @@ body.is-admin .brand-title{color:var(--pine)!important;text-shadow:none}
 .fin-card{text-align:center;padding:4px 0 14px;border-bottom:1px solid var(--line)}
 .fin-title{font-size:19px;font-weight:900;color:var(--berry)}
 .fin-status{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#FEF3C7;border:1.5px solid #F2B94B;color:#7C2D12;font-size:15px;font-weight:900;line-height:1.6;text-align:left}
+.fin-status.ok{color:#DC2626}
 .fin-count{margin-top:2px;font-size:14px;color:var(--ink-soft)}
 .fin-count b{color:var(--pine-dark);font-size:18px}
 .fin-claimed{margin:12px auto 0;display:inline-block;padding:8px 14px;border-radius:999px;background:var(--pine-light);color:var(--pine);font-weight:900;font-size:14px}
@@ -4596,14 +4597,15 @@ function renderProgress(){
     const moreTag = okN >= tasks.length ? '已完成全部 ' + tasks.length + ' 項任務，太厲害了！'
       : [pendN ? `${pendN} 項審核中` : '', rejN ? `${rejN} 項未通過` : ''].filter(Boolean).join('、');
     box.innerHTML = `<div class="fin-tree">
-        ${okN >= need ? '' : '<div class="fin-status">⏳ 感謝參與活動，任務目前在審核中，審核約1~2天。再到此網站確認結果</div>'}
+        ${okN >= need
+          ? '<div class="fin-status ok">🎉 恭禧您完成任務，可以點下方的數字，查看是否在名單中</div>'
+          : '<div class="fin-status">⏳ 感謝參與活動，任務目前在審核中，審核約1~2天。再到此網站確認結果</div>'}
         <div style="position:relative"><div id="finTree">${communityTreeHtml()}</div>
         <button type="button" class="fin-replay-btn" id="btnProgReplay" title="重播完成任務慶祝動畫" style="position:absolute;right:0;top:0;z-index:5;display:inline-flex;align-items:center;gap:4px;padding:6px 12px;font-size:12px;font-weight:700;color:#FDE68A;background:rgba(15,61,33,0.85);backdrop-filter:blur(6px);border:1.5px solid #F2B94B;border-radius:999px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.3);transition:all .2s">
           ▶ 重播完成任務
         </button></div>
       </div>
       <div class="fin-card">
-        ${okN >= need ? '<div class="fin-count"><span style="color:#DC2626;font-weight:900">恭禧您完成任務，可以點上方的數字，查看是否在名單中</span></div>' : ''}
         ${candy.claimed
           ? `<div class="fin-claimed">✓ 已於 ${fmtTime(candy.time)} 領取糖果</div>`
           : `<button class="candy-btn big" type="button" id="candyBtn">🍬 領取糖果</button>`}
