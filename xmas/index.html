@@ -3552,6 +3552,14 @@ async function initResident(){
   startCountdown();
   renderResidentFlow();
 
+  // 頂部左上聖誕樹＝任務進度總覽；右上雪橇（門牌）＝住戶資料與活動倒數（整個區塊都可以點，也支援鍵盤 Enter／空白鍵）
+  [['hdrTreeBox', showTreeProgressDialog], ['hdrUserBox', showSantaAccountDialog]].forEach(([id, fn]) => {
+    const el = $(id);
+    if(!el) return;
+    el.onclick = e => { e.stopPropagation(); fn(); };
+    el.onkeydown = e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); fn(); } };
+  });
+
   // 若已有登入戶別，更新載入文字並先行等待進度讀取完畢
   let news = [];
   if(hasLoggedIn && !IS_ADMIN){
