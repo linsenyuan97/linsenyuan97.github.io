@@ -4500,6 +4500,26 @@ function ctBuildingsHtml(){
     .replace(/bldLdGrad/g, 'ctBldGrad').replace(/heartGlow/g, 'ctHeartGlow') : '';
   return ctBldCache;
 }
+// 樹下的禮物盒（裝飾用，固定）：[左緣 x, 寬, 高, 盒身色, 緞帶色]，底部都貼在雪地 y=290
+const TREE_GIFTS = [
+  [30, 26, 20, '#DC2626', '#FDE68A'], [58, 18, 13, '#2563EB', '#F9FAFB'], [78, 32, 26, '#7C3AED', '#F2B94B'],
+  [112, 20, 15, '#F2B94B', '#DC2626'], [166, 16, 12, '#EC4899', '#F9FAFB'], [184, 30, 23, '#0EA5E9', '#F2B94B'],
+  [216, 20, 16, '#16A34A', '#DC2626'], [238, 34, 27, '#DC2626', '#F9FAFB'], [124, 14, 10, '#F9FAFB', '#DC2626']
+];
+function treeGiftsSvg(){
+  return TREE_GIFTS.map(([x, w, h, body, rib]) => {
+    const y = 290 - h, rw = Math.max(2.5, w * .16), cx = x + w / 2, lid = Math.max(3.5, h * .2);
+    return `<g class="ct-gift"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="${body}"/>
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="#000" opacity=".06"/>
+      <rect x="${x - 1.5}" y="${y - 1}" width="${w + 3}" height="${lid}" rx="1.2" fill="${body}"/>
+      <rect x="${x - 1.5}" y="${y - 1 + lid - 1}" width="${w + 3}" height="1" fill="#000" opacity=".15"/>
+      <rect x="${cx - rw / 2}" y="${y - 1}" width="${rw}" height="${h + 1}" fill="${rib}"/>
+      <rect x="${x}" y="${y + h * .55}" width="${w}" height="${rw * .8}" fill="${rib}" opacity=".9"/>
+      <ellipse cx="${cx - rw * 1.2}" cy="${y - 2.5}" rx="${rw * 1.3}" ry="${rw * .8}" fill="none" stroke="${rib}" stroke-width="${Math.max(1.4, rw * .55)}" transform="rotate(-20 ${cx - rw * 1.2} ${y - 2.5})"/>
+      <ellipse cx="${cx + rw * 1.2}" cy="${y - 2.5}" rx="${rw * 1.3}" ry="${rw * .8}" fill="none" stroke="${rib}" stroke-width="${Math.max(1.4, rw * .55)}" transform="rotate(20 ${cx + rw * 1.2} ${y - 2.5})"/>
+      <circle cx="${cx}" cy="${y - 1.5}" r="${rw * .55}" fill="${rib}"/></g>`;
+  }).join('');
+}
 function communityTreeHtml(){
   const n = doneStats ? doneStats.doneCount : null;
   const lit = Math.min(n || 0, TREE_SLOTS.length);
@@ -4516,6 +4536,7 @@ function communityTreeHtml(){
       <polygon points="150,52 208,120 150,120" fill="#000" opacity=".08"/><polygon points="150,104 236,190 150,190" fill="#000" opacity=".08"/><polygon points="150,170 266,262 150,262" fill="#000" opacity=".08"/>
       <path d="M92 120 Q150 130 208 120 M64 190 Q150 202 236 190 M34 262 Q150 276 266 262" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".85"/>
       ${garland}${orns}
+      ${treeGiftsSvg()}
       <polygon class="ct-star${lit ? ' on' : ''}" points="150,22 157,38 174,38 160,48 166,64 150,54 134,64 140,48 126,38 143,38" fill="#F2B94B"/>
     </svg></div>
     <div class="ct-cap">${n === null ? '<span class="spin"></span>' : `目前已有 <button type="button" class="ct-num" id="btnDoneList" aria-label="查看 ${n} 戶完成名單">${n}</button> 戶完成任務`}</div>
