@@ -8,7 +8,7 @@
 <style>
 :root{
   --bg:#f3f1ec;--panel:#fbfaf7;--fg:#23282d;--mut:#6b7178;--line:#d9d5cb;
-  --none:#c9c6bd;--prog:#5b8fc7;--wait:#e3a93b;--ok:#3f9a63;--od:#a9d3b8;--bad:#d4493a;--proxy:#2f8f9d;--done:#1f6b47;--lite:#cfe6d6;
+  --none:#c9c6bd;--prog:#5b8fc7;--wait:#e3a93b;--ok:#3f9a63;--od:#a9d3b8;--bad:#d4493a;--proxy:#2f8f9d;--done:#1f6b47;--lite:#cfe6d6;--fix:#8a5fd0;--fixd:#3b1d6e;--rc:#9bbd35;--rcd:#4a5a12;
   box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
   color-scheme:light;
 }
@@ -36,7 +36,7 @@ h1{font-size:1.25rem;margin:0 0 2px}
 .prog{font-size:.72rem;color:var(--mut);margin:0 0 6px}
 .bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-bottom:8px}
 .bar i{display:block;height:100%;background:var(--done)}
-.floor{display:flex;align-items:center;gap:4px;width:100%;height:24px;margin:0 0 2px;padding:0 4px;border:1px solid transparent;border-radius:3px;background:var(--none);color:#fff;font:inherit;font-size:.68rem;cursor:pointer;text-align:left}
+.floor{display:flex;align-items:center;gap:4px;width:100%;height:28px;min-height:0;margin:0 0 3px;padding:0 4px;border:1px solid transparent;border-radius:3px;background:var(--none);color:#fff;font:inherit;font-size:.68rem;cursor:pointer;text-align:left}
 .floor:focus-visible{outline:2px solid var(--fg);outline-offset:1px}
 .floor.sel{outline:2px solid var(--fg);outline-offset:1px}
 .floor .n{width:22px;flex:none;font-variant-numeric:tabular-nums}
@@ -51,7 +51,7 @@ h1{font-size:1.25rem;margin:0 0 2px}
 .side h3{margin:0 0 4px;font-size:1.05rem}
 .empty{color:var(--mut);font-size:.9rem;margin:0}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:.85rem;margin:8px 0}
-select,button{font:inherit;font-size:.82rem;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:4px 8px}
+select,button{font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-height:40px;touch-action:manipulation}input[type=checkbox]{width:20px;height:20px;vertical-align:middle}.row label{display:inline-flex;align-items:center;gap:6px}.side .card{max-height:calc(100vh - 24px);overflow-y:auto}.close{display:none}
 button{cursor:pointer}button:hover{border-color:var(--mut)}button:focus-visible,select:focus-visible{outline:2px solid var(--prog);outline-offset:1px}
 .result{padding:8px 10px;border-radius:4px;font-size:.85rem;margin:8px 0;border-left:4px solid var(--none);background:var(--bg)}
 .hh{border-top:1px solid var(--line);padding:10px 0}
@@ -61,6 +61,24 @@ button{cursor:pointer}button:hover{border-color:var(--mut)}button:focus-visible,
 .acts{display:flex;flex-wrap:wrap;gap:6px}
 .acts .primary{background:var(--proxy);border-color:var(--proxy);color:#fff}
 .log{font-size:.78rem;color:var(--mut);margin:12px 0 0}
+.f-fix{background:var(--fix)}.f-recheck{background:var(--rc);color:#1d2410}
+.d .s-fix{background:var(--fixd)}.d .s-recheck{background:var(--rcd)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fix:#9b78dc;--fixd:#c9b3f2;--rc:#a9c94a;--rcd:#d6e89a}}
+:root[data-theme="dark"]{--fix:#9b78dc;--fixd:#c9b3f2;--rc:#a9c94a;--rcd:#d6e89a}
+@media(max-width:859px){
+.wrap{padding:12px 10px}
+.towers{gap:6px}
+.tower{padding:6px}
+.side{display:none}
+dialog{padding:0;border:0;background:var(--panel);color:var(--fg);width:100%;max-width:100%;height:100%;max-height:100%;margin:0}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+#dbody{height:100%;overflow-y:auto;overscroll-behavior:contain;padding:0 14px calc(14px + env(safe-area-inset-bottom,0px))}
+#dbody>div:first-child{top:0!important;padding-top:calc(8px + env(safe-area-inset-top,0px))!important}
+.close{display:inline-flex}
+body.sheet{overflow:hidden}
+.acts button{flex:1 1 auto;min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){.side{transition:none}}
 </style>
 </head>
 <body>
@@ -73,9 +91,11 @@ button{cursor:pointer}button:hover{border-color:var(--mut)}button:focus-visible,
     <aside class="side"><div class="card" id="panel"><p class="empty">請先從左側選一個樓層。</p></div></aside>
   </div>
 </div>
+<dialog id="dlg" aria-label="樓層詳細資訊"><div id="dbody"></div></dialog>
 <script>
+const dlg=document.getElementById('dlg');
 const OVERDUE_DAYS=7;
-const ST={none:'未通知',wait:'已通知、未回應',ok:'住戶確認沒問題',bad:'回報缺失',proxy:'物業代為確認'};
+const ST={none:'未通知',wait:'已通知、未回應',ok:'住戶確認沒問題',bad:'回報缺失',proxy:'物業代為確認',fix:'廠商返修中',recheck:'返修完成、待複查'};
 const KIND=['自住','出租','空屋','未交屋'];
 const BN=['A','B','C','D'].slice(0,3);
 const CON=['未施作','施作中','修繕人員已完成'];
@@ -90,16 +110,16 @@ BN.forEach(b=>{data[b]=[];for(let f=1;f<=24;f++){
     if(c===2){
       const x=rnd();days=Math.floor(rnd()*14)+1;
       if(kind>=2){st=x<.5?'proxy':'wait'}
-      else st=x<.38?'ok':x<.5?'bad':x<.55?'proxy':x<.9?'wait':'none';
+      else st=x<.36?'ok':x<.44?'bad':x<.49?'fix':x<.53?'recheck':x<.58?'proxy':x<.9?'wait':'none';
       if(st==='none')days=0;
     }
-    return{kind,st,days};
+    const rc=st==='bad'||st==='fix'||st==='recheck';return{kind,st,days,rep:rc?1:0,fx:st==='fix'||st==='recheck'?1:0};
   });
   data[b].push({f,c,pub:c===2&&rnd()<.8,hh});
 }});
 
 function eff(h){
-  if(h.st==='bad')return'bad';
+  if(h.st==='bad')return'bad';if(h.st==='fix')return'fix';if(h.st==='recheck')return'recheck';
   if(h.st==='ok')return'ok';
   if(h.st==='proxy')return'proxy';
   if(h.st==='wait')return h.days>=OVERDUE_DAYS?'od':'wait';
@@ -109,7 +129,7 @@ function floorState(fl){
   if(fl.c===0)return'none';
   if(fl.c===1)return'prog';
   const e=fl.hh.map(eff);
-  if(e.includes('bad'))return'bad';
+  if(e.includes('bad'))return'bad';if(e.includes('fix'))return'fix';if(e.includes('recheck'))return'recheck';
   if(fl.pub&&e.every(x=>x==='ok'||x==='proxy'||x==='od'))return'done';
   return'wait';
 }
@@ -131,46 +151,49 @@ function render(){
     T.insertAdjacentHTML('beforeend',h+'</div>');
   });
   renderPanel();
+  document.querySelector('.side').classList.toggle('open',!!sel);
+  document.body.classList.toggle('sheet',!!sel&&innerWidth<860);
 }
 function renderLegend(){
-  const L=[['sw','var(--none)','未施作'],['sw','var(--prog)','施作中'],['sw','var(--ok)','已完成、待住戶確認'],['sw','var(--bad)','有住戶回報缺失'],['sw','var(--done)','結案'],];
-  const D=[['var(--wait)','已通知未回應'],['var(--od)','逾 '+OVERDUE_DAYS+' 天視為無異議'],['var(--ok)','住戶確認'],['var(--proxy)','物業代確認']];
+  const L=[['sw','var(--none)','未施作'],['sw','var(--prog)','施作中'],['sw','var(--ok)','已完成、待住戶確認'],['sw','var(--bad)','有缺失、待派工'],['sw','var(--fix)','返修中'],['sw','var(--rc)','返修完成、待複查'],['sw','var(--done)','結案'],];
+  const D=[['var(--wait)','已通知未回應'],['var(--od)','逾 '+OVERDUE_DAYS+' 天視為無異議'],['var(--ok)','住戶確認'],['var(--proxy)','物業代確認'],['var(--fixd)','返修中'],['var(--rcd)','待複查']];
   document.getElementById('legend').innerHTML=
    L.map(x=>`<span><i class="sw sq" style="background:${x[1]}"></i>${x[2]}</span>`).join('')+
    '<span style="flex-basis:100%;height:0"></span>小點：'+
    D.map(x=>`<span><i class="sw" style="background:${x[0]}"></i>${x[1]}</span>`).join('');
 }
-const RES={none:'尚未施作，無需處理。',prog:'修繕人員施作中。',wait:'修繕已完成，等待住戶回應或物業驗收公共區域。',bad:'有住戶回報缺失，需派工複查。',done:'公共區域已驗收，4 戶皆已處理。可結案。'};
-const RC={none:'var(--none)',prog:'var(--prog)',wait:'var(--ok)',bad:'var(--bad)',done:'var(--done)'};
+const RES={none:'尚未施作，無需處理。',prog:'修繕人員施作中。',wait:'修繕已完成，等待住戶回應或物業驗收公共區域。',bad:'有住戶回報缺失，尚未派工。',fix:'廠商返修中，完成後再安排複查。',recheck:'返修已完成，等待住戶確認或物業複查。',done:'公共區域已驗收，4 戶皆已處理。可結案。'};
+const RC={none:'var(--none)',prog:'var(--prog)',wait:'var(--ok)',bad:'var(--bad)',fix:'var(--fix)',recheck:'var(--rc)',done:'var(--done)'};
 function renderPanel(){
-  const P=document.getElementById('panel');
-  if(!sel){P.innerHTML='<p class="empty">請先從左側選一個樓層。</p>';return}
+  const mob=innerWidth<860,P=document.getElementById(mob?'dbody':'panel');
+  if(!sel){if(mob){if(dlg.open)dlg.close()}else P.innerHTML='<p class="empty">請先從左側選一個樓層。</p>';return}
   const x=data[sel.b][sel.f-1],s=floorState(x);
-  let h=`<h3>${sel.b} 棟 ${sel.f}F</h3>
+  let h=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:-14px;z-index:1;background:var(--panel);padding:8px 0"><h3>${sel.b} 棟 ${sel.f}F</h3><button class="close" data-close>關閉</button></div>
   <div class="row"><label>施工狀態 <select data-act="con">${CON.map((n,i)=>`<option value="${i}"${i===x.c?' selected':''}>${n}</option>`).join('')}</select></label>
   <label><input type="checkbox" data-act="pub"${x.pub?' checked':''}${x.c<2?' disabled':''}> 公共區域已驗收</label></div>
   <div class="result" style="border-left-color:${RC[s]}">${RES[s]}</div>`;
   if(x.c<2){h+='<p class="empty">施工完成後，才會開始通知各戶。</p>';}
   else x.hh.forEach((y,i)=>{
-    const e=eff(y),col={none:'var(--none)',wait:'var(--wait)',ok:'var(--ok)',od:'var(--od)',bad:'var(--bad)',proxy:'var(--proxy)'}[e];
+    const e=eff(y),col={none:'var(--none)',wait:'var(--wait)',ok:'var(--ok)',od:'var(--od)',bad:'var(--bad)',proxy:'var(--proxy)',fix:'var(--fixd)',recheck:'var(--rcd)'}[e];
     const label=e==='od'?'逾期，視為無異議':ST[y.st];
-    const note=y.st==='none'?'尚未通知':y.st==='wait'?`通知後 ${y.days} 天`:y.st==='bad'?'待複查，處理後可標記完成':'已處理';
+    const cnt=y.rep?`（回報 ${y.rep} 次、返修 ${y.fx} 次）`:'';const note=({none:'尚未通知',wait:`通知後 ${y.days} 天`,bad:'待派工',fix:'廠商返修中',recheck:'待住戶確認或物業複查'}[y.st]||'已處理')+cnt;
     h+=`<div class="hh" data-i="${i}"><div class="top"><strong>${sel.b}棟 ${sel.f}F-${i+1}</strong>
     <label>戶況 <select data-act="kind">${KIND.map((n,k)=>`<option value="${k}"${k===y.kind?' selected':''}>${n}</option>`).join('')}</select></label></div>
     <div class="badge"><i class="sw" style="background:${col}"></i>${label}</div>
     <p class="note">${note}${y.kind>=2&&y.st!=='proxy'&&y.st!=='ok'?'；空屋或未交屋，建議由物業現場代確認':''}</p>
     <div class="acts">
       ${y.st==='none'?'<button data-act="notify">標記已通知</button>':''}
-      ${y.st!=='proxy'&&y.st!=='bad'?'<button class="primary" data-act="proxy">物業代為確認</button>':''}
-      ${y.st==='bad'?'<button class="primary" data-act="fixed">缺失已複查處理</button>':'<button data-act="bad">模擬回報缺失</button>'}
+      ${y.st==='none'||y.st==='wait'?'<button class="primary" data-act="proxy">物業代為確認</button>':''}${y.st==='recheck'?'<button class="primary" data-act="proxy">物業複查通過</button><button data-act="ok">住戶確認處理</button><button data-act="bad">仍有缺失</button>':''}
+      ${y.st==='bad'?'<button class="primary" data-act="dispatch">派工返修</button>':y.st==='fix'?'<button class="primary" data-act="fixdone">返修完成</button>':y.st==='recheck'?'':'<button data-act="bad">模擬回報缺失</button>'}
       ${y.st==='wait'||y.st==='none'?'<button data-act="ok">模擬住戶確認</button>':''}
     </div></div>`;
   });
   h+=`<p class="log">${logMsg}</p>`;
-  P.innerHTML=h;
+  P.innerHTML=h;if(mob&&!dlg.open)dlg.showModal();
 }
 document.addEventListener('click',e=>{
   const fb=e.target.closest('.floor');
+  if(e.target.closest('[data-close]')){sel=null;render();return}
   if(fb){sel={b:fb.dataset.b,f:+fb.dataset.f};logMsg='';render();return}
   const a=e.target.closest('[data-act]');if(!a||!sel||a.tagName==='SELECT'||a.type==='checkbox')return;
   const x=data[sel.b][sel.f-1],hhEl=a.closest('.hh');if(!hhEl)return;
@@ -179,8 +202,9 @@ document.addEventListener('click',e=>{
   if(act==='notify'){y.st='wait';y.days=0;logMsg=n+' 已標記通知。'}
   if(act==='proxy'){y.st='proxy';logMsg=n+' 由物業代為確認。'}
   if(act==='ok'){y.st='ok';logMsg=n+' 住戶確認沒問題（模擬）。'}
-  if(act==='bad'){y.st='bad';logMsg=n+' 住戶回報缺失（模擬）。'}
-  if(act==='fixed'){y.st='proxy';logMsg=n+' 缺失已複查處理，改為物業確認。'}
+  if(act==='bad'){y.st='bad';y.rep=(y.rep||0)+1;logMsg=n+' 住戶回報缺失，待派工。'}
+  if(act==='dispatch'){y.st='fix';y.fx=(y.fx||0)+1;logMsg=n+' 已派工，廠商返修中。'}
+  if(act==='fixdone'){y.st='recheck';logMsg=n+' 返修完成，待複查。'}
   render();
 });
 document.addEventListener('change',e=>{
@@ -192,6 +216,8 @@ document.addEventListener('change',e=>{
   if(a==='kind')x.hh[+e.target.closest('.hh').dataset.i].kind=+e.target.value;
   logMsg='';render();
 });
+dlg.addEventListener('close',()=>{if(sel){sel=null;render()}});
+matchMedia('(min-width:860px)').addEventListener('change',()=>{if(dlg.open)dlg.close();render()});
 renderLegend();render();
 </script>
 </body>
