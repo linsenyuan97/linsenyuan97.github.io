@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>石材美容修繕進度｜物業後台</title>
+<meta name="claude:search" content="社區大樓石材美容修繕的進度追蹤頁面，供物業使用。畫出三棟各 24 層的立面圖，每層有 4 個戶別小點，用顏色顯示通知、確認、回報缺失等狀態，點開樓層可查看各戶並由物業代為確認。類似施工進度看板或樓棟熱度圖。">
+<style>
+:root{
+  --bg:#f3f1ec;--panel:#fbfaf7;--fg:#23282d;--mut:#6b7178;--line:#d9d5cb;
+  --none:#c9c6bd;--prog:#5b8fc7;--wait:#e3a93b;--ok:#3f9a63;--od:#a9d3b8;--bad:#d4493a;--proxy:#2f8f9d;--done:#1f6b47;--lite:#cfe6d6;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#171a1d;--panel:#1f2327;--fg:#e8e6e1;--mut:#9aa0a6;--line:#343a40;
+  --none:#4a4f55;--prog:#4a78ab;--wait:#d3a03f;--ok:#4cae75;--od:#3d6a50;--bad:#e5604f;--proxy:#3aa3b2;--done:#2f8a5e;--lite:#2c4a3a;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#171a1d;--panel:#1f2327;--fg:#e8e6e1;--mut:#9aa0a6;--line:#343a40;
+  --none:#4a4f55;--prog:#4a78ab;--wait:#d3a03f;--ok:#4cae75;--od:#3d6a50;--bad:#e5604f;--proxy:#3aa3b2;--done:#2f8a5e;--lite:#2c4a3a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.5}
+.wrap{max-width:1080px;margin:0 auto;padding:16px}
+h1{font-size:1.25rem;margin:0 0 2px}
+.sub{color:var(--mut);font-size:.85rem;margin:0 0 12px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.78rem;color:var(--mut);margin-bottom:14px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.sw{width:11px;height:11px;border-radius:50%;display:inline-block}
+.sw.sq{border-radius:2px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:860px){.layout{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}.side{position:sticky;top:12px}}
+.towers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tower{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px}
+.tower h2{font-size:.95rem;margin:0}
+.prog{font-size:.72rem;color:var(--mut);margin:0 0 6px}
+.bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-bottom:8px}
+.bar i{display:block;height:100%;background:var(--done)}
+.floor{display:flex;align-items:center;gap:4px;width:100%;height:24px;margin:0 0 2px;padding:0 4px;border:1px solid transparent;border-radius:3px;background:var(--none);color:#fff;font:inherit;font-size:.68rem;cursor:pointer;text-align:left}
+.floor:focus-visible{outline:2px solid var(--fg);outline-offset:1px}
+.floor.sel{outline:2px solid var(--fg);outline-offset:1px}
+.floor .n{width:22px;flex:none;font-variant-numeric:tabular-nums}
+.floor .d{display:flex;gap:3px;margin-left:auto}
+.floor .d b{width:8px;height:8px;border-radius:50%;border:1.5px solid rgba(255,255,255,.9);display:block}
+.f-none{background:var(--none)}.f-prog{background:var(--prog)}.f-wait{background:var(--ok);opacity:.82}.f-bad{background:var(--bad)}.f-done{background:var(--done)}
+.f-todo{background:var(--none);color:var(--fg)}
+.f-todo .d b{border-color:var(--mut)}
+.d .s-none{background:transparent}.d .s-wait{background:var(--wait)}.d .s-ok{background:#fff}.d .s-od{background:rgba(255,255,255,.45)}.d .s-bad{background:#fff;border-color:#fff;box-shadow:0 0 0 1.5px #5a0f08}.d .s-proxy{background:var(--proxy)}
+.f-todo .d .s-ok,.f-todo .d .s-od{background:var(--ok)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
+.side h3{margin:0 0 4px;font-size:1.05rem}
+.empty{color:var(--mut);font-size:.9rem;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:.85rem;margin:8px 0}
+select,button{font:inherit;font-size:.82rem;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:4px 8px}
+button{cursor:pointer}button:hover{border-color:var(--mut)}button:focus-visible,select:focus-visible{outline:2px solid var(--prog);outline-offset:1px}
+.result{padding:8px 10px;border-radius:4px;font-size:.85rem;margin:8px 0;border-left:4px solid var(--none);background:var(--bg)}
+.hh{border-top:1px solid var(--line);padding:10px 0}
+.hh .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:.78rem;font-weight:600}
+.note{color:var(--mut);font-size:.76rem;margin:2px 0 6px}
+.acts{display:flex;flex-wrap:wrap;gap:6px}
+.acts .primary{background:var(--proxy);border-color:var(--proxy);color:#fff}
+.log{font-size:.78rem;color:var(--mut);margin:12px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>石材美容修繕進度</h1>
+  <p class="sub">物業後台原型。點任一樓層，查看該層 4 戶的狀態並進行代為確認。</p>
+  <div class="legend" id="legend"></div>
+  <div class="layout">
+    <div class="towers" id="towers"></div>
+    <aside class="side"><div class="card" id="panel"><p class="empty">請先從左側選一個樓層。</p></div></aside>
+  </div>
+</div>
+<script>
+const OVERDUE_DAYS=7;
+const ST={none:'未通知',wait:'已通知、未回應',ok:'住戶確認沒問題',bad:'回報缺失',proxy:'物業代為確認'};
+const KIND=['自住','出租','空屋','未交屋'];
+const BN=['A','B','C','D'].slice(0,3);
+const CON=['未施作','施作中','修繕人員已完成'];
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const data={};
+const cut={A:[18,3],B:[12,3],C:[6,2]};
+BN.forEach(b=>{data[b]=[];for(let f=1;f<=24;f++){
+  const k=24-f,c=k<cut[b][0]?2:k<cut[b][0]+cut[b][1]?1:0;
+  const hh=[0,1,2,3].map(()=>{
+    const r=rnd(),kind=r<.62?0:r<.82?1:r<.93?2:3;
+    let st='none',days=0;
+    if(c===2){
+      const x=rnd();days=Math.floor(rnd()*14)+1;
+      if(kind>=2){st=x<.5?'proxy':'wait'}
+      else st=x<.38?'ok':x<.5?'bad':x<.55?'proxy':x<.9?'wait':'none';
+      if(st==='none')days=0;
+    }
+    return{kind,st,days};
+  });
+  data[b].push({f,c,pub:c===2&&rnd()<.8,hh});
+}});
+
+function eff(h){
+  if(h.st==='bad')return'bad';
+  if(h.st==='ok')return'ok';
+  if(h.st==='proxy')return'proxy';
+  if(h.st==='wait')return h.days>=OVERDUE_DAYS?'od':'wait';
+  return'none';
+}
+function floorState(fl){
+  if(fl.c===0)return'none';
+  if(fl.c===1)return'prog';
+  const e=fl.hh.map(eff);
+  if(e.includes('bad'))return'bad';
+  if(fl.pub&&e.every(x=>x==='ok'||x==='proxy'||x==='od'))return'done';
+  return'wait';
+}
+const dot=e=>e==='od'?'od':e;
+let sel=null,logMsg='';
+function render(){
+  const T=document.getElementById('towers');T.innerHTML='';
+  BN.forEach(b=>{
+    const fl=data[b],done=fl.filter(x=>floorState(x)==='done').length;
+    const bad=fl.filter(x=>floorState(x)==='bad').length;
+    let h=`<div class="tower"><h2>${b} 棟</h2><p class="prog">${done}/24 完成${bad?`，<span style="color:var(--bad);font-weight:600">${bad} 層有缺失</span>`:''}</p><div class="bar"><i style="width:${done/24*100}%"></i></div>`;
+    for(let f=24;f>=1;f--){
+      const x=fl[f-1],s=floorState(x);
+      const cls=s==='wait'?'f-wait':'f-'+s;
+      const sc=sel&&sel.b===b&&sel.f===f?' sel':'';
+      const dots=x.c===2?x.hh.map(y=>`<b class="s-${dot(eff(y))}"></b>`).join(''):'<b></b><b></b><b></b><b></b>';
+      h+=`<button class="floor ${cls}${sc}" data-b="${b}" data-f="${f}" aria-label="${b}棟 ${f}樓"><span class="n">${f}F</span><span class="d">${dots}</span></button>`;
+    }
+    T.insertAdjacentHTML('beforeend',h+'</div>');
+  });
+  renderPanel();
+}
+function renderLegend(){
+  const L=[['sw','var(--none)','未施作'],['sw','var(--prog)','施作中'],['sw','var(--ok)','已完成、待住戶確認'],['sw','var(--bad)','有住戶回報缺失'],['sw','var(--done)','結案'],];
+  const D=[['var(--wait)','已通知未回應'],['var(--od)','逾 '+OVERDUE_DAYS+' 天視為無異議'],['var(--ok)','住戶確認'],['var(--proxy)','物業代確認']];
+  document.getElementById('legend').innerHTML=
+   L.map(x=>`<span><i class="sw sq" style="background:${x[1]}"></i>${x[2]}</span>`).join('')+
+   '<span style="flex-basis:100%;height:0"></span>小點：'+
+   D.map(x=>`<span><i class="sw" style="background:${x[0]}"></i>${x[1]}</span>`).join('');
+}
+const RES={none:'尚未施作，無需處理。',prog:'修繕人員施作中。',wait:'修繕已完成，等待住戶回應或物業驗收公共區域。',bad:'有住戶回報缺失，需派工複查。',done:'公共區域已驗收，4 戶皆已處理。可結案。'};
+const RC={none:'var(--none)',prog:'var(--prog)',wait:'var(--ok)',bad:'var(--bad)',done:'var(--done)'};
+function renderPanel(){
+  const P=document.getElementById('panel');
+  if(!sel){P.innerHTML='<p class="empty">請先從左側選一個樓層。</p>';return}
+  const x=data[sel.b][sel.f-1],s=floorState(x);
+  let h=`<h3>${sel.b} 棟 ${sel.f}F</h3>
+  <div class="row"><label>施工狀態 <select data-act="con">${CON.map((n,i)=>`<option value="${i}"${i===x.c?' selected':''}>${n}</option>`).join('')}</select></label>
+  <label><input type="checkbox" data-act="pub"${x.pub?' checked':''}${x.c<2?' disabled':''}> 公共區域已驗收</label></div>
+  <div class="result" style="border-left-color:${RC[s]}">${RES[s]}</div>`;
+  if(x.c<2){h+='<p class="empty">施工完成後，才會開始通知各戶。</p>';}
+  else x.hh.forEach((y,i)=>{
+    const e=eff(y),col={none:'var(--none)',wait:'var(--wait)',ok:'var(--ok)',od:'var(--od)',bad:'var(--bad)',proxy:'var(--proxy)'}[e];
+    const label=e==='od'?'逾期，視為無異議':ST[y.st];
+    const note=y.st==='none'?'尚未通知':y.st==='wait'?`通知後 ${y.days} 天`:y.st==='bad'?'待複查，處理後可標記完成':'已處理';
+    h+=`<div class="hh" data-i="${i}"><div class="top"><strong>${sel.b}棟 ${sel.f}F-${i+1}</strong>
+    <label>戶況 <select data-act="kind">${KIND.map((n,k)=>`<option value="${k}"${k===y.kind?' selected':''}>${n}</option>`).join('')}</select></label></div>
+    <div class="badge"><i class="sw" style="background:${col}"></i>${label}</div>
+    <p class="note">${note}${y.kind>=2&&y.st!=='proxy'&&y.st!=='ok'?'；空屋或未交屋，建議由物業現場代確認':''}</p>
+    <div class="acts">
+      ${y.st==='none'?'<button data-act="notify">標記已通知</button>':''}
+      ${y.st!=='proxy'&&y.st!=='bad'?'<button class="primary" data-act="proxy">物業代為確認</button>':''}
+      ${y.st==='bad'?'<button class="primary" data-act="fixed">缺失已複查處理</button>':'<button data-act="bad">模擬回報缺失</button>'}
+      ${y.st==='wait'||y.st==='none'?'<button data-act="ok">模擬住戶確認</button>':''}
+    </div></div>`;
+  });
+  h+=`<p class="log">${logMsg}</p>`;
+  P.innerHTML=h;
+}
+document.addEventListener('click',e=>{
+  const fb=e.target.closest('.floor');
+  if(fb){sel={b:fb.dataset.b,f:+fb.dataset.f};logMsg='';render();return}
+  const a=e.target.closest('[data-act]');if(!a||!sel||a.tagName==='SELECT'||a.type==='checkbox')return;
+  const x=data[sel.b][sel.f-1],hhEl=a.closest('.hh');if(!hhEl)return;
+  const y=x.hh[+hhEl.dataset.i],n=`${sel.b}棟 ${sel.f}F-${+hhEl.dataset.i+1}`;
+  const act=a.dataset.act;
+  if(act==='notify'){y.st='wait';y.days=0;logMsg=n+' 已標記通知。'}
+  if(act==='proxy'){y.st='proxy';logMsg=n+' 由物業代為確認。'}
+  if(act==='ok'){y.st='ok';logMsg=n+' 住戶確認沒問題（模擬）。'}
+  if(act==='bad'){y.st='bad';logMsg=n+' 住戶回報缺失（模擬）。'}
+  if(act==='fixed'){y.st='proxy';logMsg=n+' 缺失已複查處理，改為物業確認。'}
+  render();
+});
+document.addEventListener('change',e=>{
+  const a=e.target.dataset.act;if(!a||!sel)return;
+  const x=data[sel.b][sel.f-1];
+  if(a==='con'){x.c=+e.target.value;if(x.c<2)x.pub=false;
+    if(x.c===2&&x.hh.every(h=>h.st==='none'&&h.days===0)){}}
+  if(a==='pub')x.pub=e.target.checked;
+  if(a==='kind')x.hh[+e.target.closest('.hh').dataset.i].kind=+e.target.value;
+  logMsg='';render();
+});
+renderLegend();render();
+</script>
+</body>
+</html>
