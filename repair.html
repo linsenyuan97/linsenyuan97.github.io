@@ -14,7 +14,9 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.5}
 .wrap{max-width:760px;margin:0 auto;padding:14px 10px}
-h1{font-size:1.25rem;margin:0 0 2px}
+h1{font-size:1.25rem;margin:0}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;margin-bottom:6px}
+.upd{margin-left:auto;font-size:.75rem;color:var(--mut);white-space:nowrap}
 .sub{color:var(--mut);font-size:.85rem;margin:0 0 6px}
 .sum{font-size:.9rem;font-weight:600;margin:0 0 6px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.8rem;color:var(--mut);margin:8px 0 12px}
@@ -32,7 +34,7 @@ h1{font-size:1.25rem;margin:0 0 2px}
 </head>
 <body>
 <div class="wrap">
-  <h1>石材美容修繕進度</h1>
+  <div class="head"><h1>石材美容修繕進度</h1><span class="upd">最後更新 2026/12/21 14:30</span></div>
   <div class="legend">
     <span><i class="sw s0"></i>待處理</span>
     <span><i class="sw s1"></i>已處理，待物業確認</span>
