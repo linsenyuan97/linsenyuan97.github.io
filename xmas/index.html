@@ -215,6 +215,15 @@ th{color:var(--ink-soft);font-size:12px}
 .dc-task.rej em{color:var(--berry)}
 .dc-task:disabled{opacity:1;background:#F7F7F5;color:var(--ink-muted);cursor:default}
 .dc-task:not(:disabled)::after{content:"›";font-size:18px;color:var(--ink-muted);margin-left:2px}
+.fw-mask{position:fixed;inset:0;z-index:10050;background:rgba(5,12,28,.88);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:opacity .4s}
+.fw-mask.out{opacity:0}
+.fw-canvas{position:absolute;inset:0;width:100%;height:100%}
+.fw-msg{position:relative;text-align:center;color:#FEF3C7;font-size:17px;font-weight:900;line-height:1.7;text-shadow:0 2px 10px rgba(0,0,0,.6);animation:fwPop .6s cubic-bezier(.2,1.4,.4,1) both}
+.fw-big{font-size:28px;color:#FBBF24}
+.fw-msg small{display:block;margin-top:8px;font-size:12px;font-weight:700;color:#CBD5E1}
+@keyframes fwPop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+.t3-fw-btn{display:inline-block;margin:6px 0 0 8px;padding:4px 12px;border-radius:999px;border:1.5px solid #F2B94B;background:#FFF7E6;color:#B45309;font-size:12px;font-weight:900;cursor:pointer}
+.t3-allfound{margin:6px 0 2px;text-align:center;font-size:14px;font-weight:900;color:#B45309}
 .rv-multi{margin:8px 0 4px;padding:8px 10px;border-radius:10px;background:#FFF7ED;border:1.5px solid #FDBA74}
 .rv-multi-tip{font-size:13px;font-weight:800;color:#C2410C;line-height:1.5}
 .rv-cands{display:flex;gap:8px;margin-top:8px;overflow-x:auto}
@@ -4036,6 +4045,58 @@ function snowmanSvg(pts, pend){
 }
 
 // 任務三上傳後：捲到雪人場景，新拼上的部位跳出來（彩蛋版會一次彈出最後 2 個部位），剛上傳的那格閃一下
+/* ---- 任務三全部找到（已集超過 10 個，例如彩蛋版＋9 個一般版＝11／10）：放煙火慶祝 ---- */
+const T3_FIREWORK_KEY = 'ls-xmas-t3-fireworks';
+function t3AllFound(st){
+  const t = ((cfg && cfg.tasks) || TASKS_DEMO).find(x => x.spots);
+  if(!t) return false;
+  const pts = t.spots.reduce((sum, sp) => { const x = (st[sp.id] || {}).status; return sum + ((x === '通過' || x === '待審核') ? spotPts(st[sp.id]) : 0); }, 0);
+  return pts > t.spots.length;
+}
+// 上傳後第一次達成才自動放（每戶一次）；之後可在任務三卡片按「再放一次煙火」
+function maybeT3Fireworks(){
+  if(!me || !t3AllFound(status || {})) return;
+  let done = {};
+  try{ done = JSON.parse(localStorage.getItem(T3_FIREWORK_KEY) || '{}') || {}; }catch(e){}
+  if(done[meKey()]) return;
+  done[meKey()] = Date.now();
+  try{ localStorage.setItem(T3_FIREWORK_KEY, JSON.stringify(done)); }catch(e){}
+  setTimeout(showFireworks, 1400);
+}
+function showFireworks(){
+  const old = $('fwMask'); if(old) old.remove();
+  const mask = document.createElement('div');
+  mask.id = 'fwMask';
+  mask.className = 'fw-mask';
+  mask.innerHTML = `<canvas class="fw-canvas"></canvas>
+    <div class="fw-msg"><div class="fw-big">🎆 太厲害了！🎆</div><div>10 個聖誕小物全部找到了！</div><small>點一下畫面關閉</small></div>`;
+  document.body.appendChild(mask);
+  const cv = mask.querySelector('canvas'), ctx = cv.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const resize = () => { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  resize();
+  const COLORS = ['#F87171', '#FBBF24', '#34D399', '#60A5FA', '#F472B6', '#A78BFA', '#FFFFFF'];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let parts = [], rockets = [], alive = true, t0 = performance.now(), launched = 0;
+  const W = () => innerWidth, H = () => innerHeight;
+  const launch = () => { rockets.push({x: W() * (.15 + Math.random() * .7), y: H(), vy: -(H() * .012 + Math.random() * 3), ty: H() * (.15 + Math.random() * .3), c: COLORS[Math.floor(Math.random() * COLORS.length)]}); launched++; };
+  const burst = (x, y, c) => { const n = 60 + Math.floor(Math.random() * 30); for(let i = 0; i < n; i++){ const a = Math.PI * 2 * i / n, sp = 1.5 + Math.random() * 3.5; parts.push({x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, c: Math.random() < .2 ? '#FFFFFF' : c}); } };
+  const close = () => { alive = false; mask.classList.add('out'); setTimeout(() => mask.remove(), 400); };
+  mask.onclick = close;
+  if(reduce){ setTimeout(close, 10000); return; }   // 減少動態效果：只顯示文字
+  const step = now => {
+    if(!alive) return;
+    const el = now - t0;
+    if(el < 10000 && launched < Math.floor(el / 300) + 1){ launch(); if(el > 8500) launch(); }   // 連續放 10 秒，最後 1.5 秒加碼齊放
+    ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(0, 0, W(), H());
+    ctx.globalCompositeOperation = 'lighter';
+    rockets = rockets.filter(r => { r.y += r.vy; ctx.fillStyle = r.c; ctx.beginPath(); ctx.arc(r.x, r.y, 2.4, 0, Math.PI * 2); ctx.fill(); if(r.y <= r.ty){ burst(r.x, r.y, r.c); return false; } return true; });
+    parts = parts.filter(p => { p.x += p.vx; p.y += p.vy; p.vy += .05; p.vx *= .985; p.vy *= .985; p.life -= .013; if(p.life <= 0) return false; ctx.globalAlpha = p.life; ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, 2, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; return true; });
+    if(el > 10000 && !parts.length && !rockets.length) return close();
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 function playT3UploadAnim(spotId, delta){
   const scene = $('t3scene');
   if(!scene) return;
@@ -4201,7 +4262,9 @@ function renderTask3Card(t, st, cfg_obj){
     <div class="t3-ref-box">${propSvg(3)}</div>
     <div class="t3-stat-row">
       <div class="t3-count">已集 <b>${unlockedPts}</b>／${maxGoal} 個</div>
+      ${unlockedPts > maxGoal && !preview ? '<button type="button" class="t3-fw-btn" onclick="showFireworks()">🎆 再放一次煙火</button>' : ''}
     </div>
+    ${unlockedPts > maxGoal && !preview ? '<div class="t3-allfound">🎉 10 個聖誕小物全部找到了！</div>' : ''}
     ${uploadBtn}
     ${shotsHtml ? `<div class="t3-shots">${shotsHtml}</div>` : ''}
     ${rejHtml}
@@ -5293,7 +5356,7 @@ function showUploadDialog(spot, photo){
       }
       busy = false; close();
       renderProgress();
-      if(!res.duplicate && spot.taskId === 3) playT3UploadAnim(spot.id, finalPts);
+      if(!res.duplicate && spot.taskId === 3){ playT3UploadAnim(spot.id, finalPts); maybeT3Fireworks(); }
       if(!res.duplicate && !HAND_IN[spot.taskId]) maybeShowWaitReview();
     }catch(err){
       busy = false;
@@ -5401,8 +5464,15 @@ function renderGate(msg){
   input.onkeydown = e => { if(e.key === 'Enter') go(); };
 }
 
+let adminClearLocked = null;   // 活動開始～抽獎當天結束（後端 clearLocked）不顯示「清除所有資料」，避免誤按
 function renderAdmin(){
-  $('adminTag').classList.remove('hidden');
+  $('adminTag').classList.toggle('hidden', adminClearLocked !== false);
+  if(adminClearLocked === null){
+    apiGet('config').then(c => {
+      adminClearLocked = !!(c && c.clearLocked);
+      $('adminTag').classList.toggle('hidden', adminClearLocked);
+    }).catch(() => {});   // 讀不到設定就維持隱藏
+  }
   $('admin').innerHTML = `<div class="tabs"><button data-t="review">照片審核</button><button data-t="done">完賽名單</button></div><div id="adminBody"></div>`;
   $('admin').querySelectorAll('.tabs button').forEach(b => {
     b.classList.toggle('on', b.dataset.t === adminTab);
