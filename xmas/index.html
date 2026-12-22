@@ -118,6 +118,9 @@ select:focus,input:focus{outline:none;border-color:var(--pine)}
 .tabs{display:flex;gap:8px;margin-bottom:14px}
 .tabs button{flex:1;height:42px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font-weight:700;font-size:15px;color:var(--ink-soft)}
 .tabs button.on{background:var(--pine);border-color:var(--pine);color:#fff}
+.adm-stats{display:flex;gap:8px;margin-bottom:12px}
+.adm-stats div{flex:1;background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center;font-size:13px;font-weight:700;color:var(--ink-soft)}
+.adm-stats b{font-size:22px;font-weight:900;color:var(--pine-dark);margin:0 4px}
 .filters{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
 .filters .chip{flex:0 0 auto;min-width:0;padding:7px 14px;font-size:13px}
 .rv{display:flex;gap:12px;align-items:flex-start}
@@ -2153,7 +2156,7 @@ body.is-admin .brand-title{color:var(--pine)!important;text-shadow:none}
     <section class="hero" style="display:none">
       <p class="hero-eyebrow">遇見幸福好鄰居</p>
       <h2>林森苑聖誕尋寶大作戰</h2>
-      <p><b class="hero-date" id="heroDate">12/19 (六) 08:00 ~ 12/24 (四) 22:00</b>（12/25 晚間抽獎）<br>探索社區公共區域、感謝物業清潔團隊、認識好鄰居！完成 6 項任務中的任意 4 項並上傳照片，經審核通過即可領取完賽聖誕糖果，並獲得聖誕大抽獎資格！</p>
+      <p><b class="hero-date" id="heroDate">12/19 (六) 08:00 ~ 12/27 (日) 22:00</b>（12/28 晚間抽獎）<br>探索社區公共區域、感謝物業清潔團隊、認識好鄰居！完成 6 項任務中的任意 4 項並上傳照片，經審核通過即可領取完賽聖誕糖果，並獲得聖誕大抽獎資格！</p>
       <svg class="hero-tree" viewBox="0 0 120 150" aria-hidden="true">
         <polygon points="60,6 66,18 80,18 69,27 73,41 60,33 47,41 51,27 40,18 54,18" fill="#F2B94B"/>
         <path d="M60 22 L88 62 H74 L98 98 H80 L110 136 H10 L40 98 H22 L46 62 H32 Z" fill="#22C55E"/>
@@ -2188,8 +2191,8 @@ body.is-admin .brand-title{color:var(--pine)!important;text-shadow:none}
       <ol class="rules">
         <li><b>闖關門檻</b>：活動期間內完成 6 項指定任務中的<b>任意 4 項</b>並拍照上傳，經審核通過即可獲得完賽禮（聖誕糖果）及聖誕大抽獎資格（每戶限領取一次）。</li>
         <li><b>隱私友善原則</b>：所有合照任務皆<b>無需強制露臉</b>！可自由選擇戴口罩、以手牌遮臉、拍背影或手部比愛心等方式入鏡，安心參與。</li>
-        <li><b>任務進行時間</b>：2026/12/19 (六) 08:00 至 12/24 (四) 22:00 止（共 6 天）。</li>
-        <li><b>公開抽獎時間</b>：2026/12/25 (五) 晚上，由物業人員公開抽出並公告於社區群組及智生活。</li>
+        <li><b>任務進行時間</b>：2026/12/19 (六) 08:00 至 12/27 (日) 22:00 止（共 9 天）。</li>
+        <li><b>公開抽獎時間</b>：2026/12/28 (一) 晚上，由物業人員公開抽出並公告於社區群組及智生活。</li>
         <li>每戶每個任務只有一張有效照片（審核中或退回可重新上傳）。照片僅用於管委會活動審核，活動結束後自動刪除。</li>
 
       </ol>
@@ -2387,9 +2390,9 @@ async function mockGet(action, p){
   await new Promise(r => setTimeout(r, 250));
   mockLoad();   // 別的分頁（例如管理頁）可能剛改過示範資料
   if(action === 'config'){
-    const now = Date.now(), st = new Date('2026-12-19T08:00:00+08:00').getTime(), et = new Date('2026-12-24T22:00:00+08:00').getTime();
+    const now = Date.now(), st = new Date('2026-12-19T08:00:00+08:00').getTime(), et = new Date('2026-12-27T22:00:00+08:00').getTime();
     const isOpen = IS_DEMO || (now >= st && now <= et);
-    return {ok:true, tasks:TASKS_DEMO, tasksNeed:TASKS_NEED_DEMO, t3Need:T3_NEED_DEMO, start:'2026-12-19T08:00:00+08:00', end:'2026-12-24T22:00:00+08:00', drawTime:'2026-12-25T19:00:00+08:00', clearLocked:now >= st && now < new Date('2026-12-26T00:00:00+08:00').getTime(), lineOaId:IS_DEMO ? '@demo' : '', open:isOpen, notStarted:!IS_DEMO && (now < st), isEnded:!IS_DEMO && (now > et)};
+    return {ok:true, tasks:TASKS_DEMO, tasksNeed:TASKS_NEED_DEMO, t3Need:T3_NEED_DEMO, start:'2026-12-19T08:00:00+08:00', end:'2026-12-27T22:00:00+08:00', drawTime:'2026-12-28T19:00:00+08:00', clearLocked:now >= st && now < new Date('2026-12-29T00:00:00+08:00').getTime(), lineOaId:IS_DEMO ? '@demo' : '', open:isOpen, notStarted:!IS_DEMO && (now < st), isEnded:!IS_DEMO && (now > et)};
   }
   if(action === 'status') return mockStatusRes({hao:Number(p.hao), lou:Number(p.lou), zhi:Number(p.zhi)});
   if(action === 'stats'){
@@ -2603,7 +2606,7 @@ function fmtPeriod(s, e){
     const p2 = `${d2.getMonth()+1}/${d2.getDate()} (${w[d2.getDay()]}) ${String(d2.getHours()).padStart(2,'0')}:${String(d2.getMinutes()).padStart(2,'0')}`;
     return `${p1} ~ ${p2}`;
   }catch(err){
-    return '12/19 (六) 08:00 ~ 12/24 (四) 22:00';
+    return '12/19 (六) 08:00 ~ 12/27 (日) 22:00';
   }
 }
 
@@ -2630,8 +2633,8 @@ function updateCountdown(){
   if(!card) return;
   const now = nowMs();   // 已用伺服器時間校正
   const startTime = new Date(cfg && cfg.start ? cfg.start : '2026-12-19T08:00:00+08:00').getTime();
-  const endTime = new Date(cfg && cfg.end ? cfg.end : '2026-12-24T22:00:00+08:00').getTime();
-  const drawTime = new Date(cfg && cfg.drawTime ? cfg.drawTime : '2026-12-25T19:00:00+08:00').getTime();
+  const endTime = new Date(cfg && cfg.end ? cfg.end : '2026-12-27T22:00:00+08:00').getTime();
+  const drawTime = new Date(cfg && cfg.drawTime ? cfg.drawTime : '2026-12-28T19:00:00+08:00').getTime();
 
   // Demo 模式或已開放期間，均進入開放中狀態
   const isNowOpen = (IS_DEMO || (now >= startTime && now <= endTime));
@@ -2649,7 +2652,7 @@ function updateCountdown(){
     target = endTime;
     pillText = '📋 活動辦法';
     subText = '離活動結束還剩多少時間';
-    footerText = '任務開放至 12/24 (四) 22:00 止';
+    footerText = '任務開放至 12/27 (日) 22:00 止';
   } else if(now < startTime){
     phase = 'warmup';
     target = startTime;
@@ -2660,8 +2663,8 @@ function updateCountdown(){
     phase = 'draw';
     target = drawTime;
     pillText = '🎁 任務截止・準備開獎';
-    subText = '距離 12/25 聖誕大抽獎還有';
-    footerText = '物業人員正在進行審核統計，12/25 晚間公開抽出各項大獎！';
+    subText = '距離 12/28 聖誕大抽獎還有';
+    footerText = '物業人員正在進行審核統計，12/28 晚間公開抽出各項大獎！';
   } else {
     phase = 'ended';
     pillText = '🎉 活動圓滿結束';
@@ -2732,7 +2735,7 @@ const HERO_BANNER_HTML = `
     <div style="max-width:calc(100% - 92px)">
       <p style="font-size:13px;font-weight:700;color:#fff;margin:0 0 4px;opacity:0.95;letter-spacing:0.5px">遇見幸福好鄰居</p>
       <h2 style="font-size:21px;font-weight:900;color:#fff;margin:0 0 6px;line-height:1.25">林森苑聖誕尋寶大作戰</h2>
-      <div style="font-weight:900;color:#F2B94B;font-size:14px;margin-bottom:6px">12/19 (六) 08:00 ~ 12/24 (四) 22:00（12/25 晚間抽獎）</div>
+      <div style="font-weight:900;color:#F2B94B;font-size:14px;margin-bottom:6px">12/19 (六) 08:00 ~ 12/27 (日) 22:00（12/28 晚間抽獎）</div>
       <div style="font-size:13px;color:#fff;line-height:1.6;opacity:0.95">探索社區公共區域、感謝物業清潔團隊、認識好鄰居！完成 6 項任務中的任意 4 項並上傳照片，經審核通過即可領取完賽聖誕糖果，並獲得聖誕大抽獎資格！</div>
     </div>
     <svg viewBox="0 0 120 150" aria-hidden="true" style="position:absolute;right:8px;bottom:8px;width:86px;height:auto">
@@ -2752,7 +2755,7 @@ const HERO_BANNER_COMPACT_HTML = `
   <div class="xmas-banner compact" style="position:relative;border-radius:14px;margin-bottom:12px;color:#fff;overflow:hidden">
     <p style="font-size:12px;font-weight:700;color:#fff;margin:0 0 2px;opacity:.95;letter-spacing:.5px">遇見幸福好鄰居</p>
     <h2 style="font-size:19px;font-weight:900;color:#fff;margin:0 0 4px;line-height:1.25">林森苑聖誕尋寶大作戰</h2>
-    <div style="font-weight:900;color:#F2B94B;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">12/19（六）～12/24（四）・12/25 晚間抽獎</div>
+    <div style="font-weight:900;color:#F2B94B;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">12/19（六）～12/27（日）・12/28 晚間抽獎</div>
     <!-- 聖誕樹站在底部雪地上：樹幹底部用一小堆雪蓋住，看起來是插在雪裡 -->
     <svg viewBox="0 0 120 158" aria-hidden="true" style="position:absolute;right:12px;bottom:2px;width:50px;height:auto">
       <polygon points="60,6 66,18 80,18 69,27 73,41 60,33 47,41 51,27 40,18 54,18" fill="#F2B94B"/>
@@ -2824,8 +2827,8 @@ function showIntroDialog(isWarmupView = false){
   const rulesHtml = rulesEl ? rulesEl.innerHTML : `
     <li><b>闖關門檻</b>：活動期間內完成 6 項指定任務中的<b>任意 4 項</b>並拍照上傳，經審核通過即可獲得完賽禮（聖誕糖果）及聖誕大抽獎資格（每戶限領取一次）。</li>
     <li><b>隱私友善原則</b>：所有合照任務皆<b>無需強制露臉</b>！可自由選擇戴口罩、以手牌遮臉、拍背影或手部比愛心等方式入鏡，安心參與。</li>
-    <li><b>任務進行時間</b>：2026/12/19 (六) 08:00 至 12/24 (四) 22:00 止（共 6 天）。</li>
-    <li><b>公開抽獎時間</b>：2026/12/25 (五) 晚上，由物業人員公開抽出並公告於社區群組及智生活。</li>
+    <li><b>任務進行時間</b>：2026/12/19 (六) 08:00 至 12/27 (日) 22:00 止（共 9 天）。</li>
+    <li><b>公開抽獎時間</b>：2026/12/28 (一) 晚上，由物業人員公開抽出並公告於社區群組及智生活。</li>
     <li>每戶每個任務只有一張有效照片（審核中或退回可重新上傳）。照片僅用於管委會活動審核，活動結束後自動刪除。</li>
   `;
 
@@ -3720,7 +3723,7 @@ function renderStatusBanner(){
   const range = `任務開放時間：${fmtPeriod(cfg.start, cfg.end)}`;
   $('statusBanner').innerHTML = cfg.open
     ? ''
-    : `<div class="banner warn">${range}，${cfg.notStarted ? '活動尚未開放上傳，敬請期待！' : '任務上傳已截止，12/25 晚間由物業公開抽獎！'}</div>`;
+    : `<div class="banner warn">${range}，${cfg.notStarted ? '活動尚未開放上傳，敬請期待！' : '任務上傳已截止，12/28 晚間由物業公開抽獎！'}</div>`;
 }
 
 const SANTA_SVG = `<svg class="santa" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#E3F1E7"/><path d="M12 46c0 10 9 16 20 16s20-6 20-16c0-4-3-9-6-11H18c-3 2-6 7-6 11z" fill="#fff"/><circle cx="32" cy="32" r="14" fill="#F8D2B0"/><path d="M17 38c2 14 10 20 15 20s13-6 15-20c-4 3-9 5-15 5s-11-2-15-5z" fill="#fff"/><ellipse cx="32" cy="41" rx="6" ry="3.5" fill="#F8D2B0" opacity=".0"/><circle cx="26.5" cy="30" r="1.8" fill="#1F2A24"/><circle cx="37.5" cy="30" r="1.8" fill="#1F2A24"/><circle cx="23.5" cy="35" r="2.6" fill="#F4A6A0" opacity=".7"/><circle cx="40.5" cy="35" r="2.6" fill="#F4A6A0" opacity=".7"/><path d="M27 38c2 2 8 2 10 0" stroke="#fff" stroke-width="0" fill="none"/><path d="M15 27c0-12 7-20 17-20s17 8 17 20c-10-4-24-4-34 0z" fill="#B91C1C"/><rect x="14" y="23" width="36" height="8" rx="4" fill="#fff"/><circle cx="50" cy="9" r="5" fill="#fff"/></svg>`;
@@ -4701,7 +4704,7 @@ function renderProgress(){
         ${candy.claimed
           ? `<div class="fin-claimed">✓ 已於 ${fmtTime(candy.time)} 領取糖果</div>`
           : `<button class="candy-btn big" type="button" id="candyBtn">🍬 領取糖果</button>`}
-        <div class="fin-draw">12/25 晚間公開抽獎，敬請期待</div>
+        <div class="fin-draw">12/28 晚間公開抽獎，敬請期待</div>
       </div>
       <div class="fin-more${finMoreOpen ? ' open' : ''}">
         <button type="button" class="fin-toggle" id="finToggle" aria-expanded="${finMoreOpen}">
@@ -5474,11 +5477,34 @@ function renderAdmin(){
     }).catch(() => {});   // 讀不到設定就維持隱藏
   }
   $('admin').innerHTML = `<div class="tabs"><button data-t="review">照片審核</button><button data-t="done">完賽名單</button></div><div id="adminBody"></div>`;
+  $('admin').insertAdjacentHTML('afterbegin', '<div class="adm-stats"><div>🎉 已完賽<b id="admDoneN">–</b>戶</div><div>🎄 參賽中<b id="admJoinN">–</b>戶</div></div>');
   $('admin').querySelectorAll('.tabs button').forEach(b => {
     b.classList.toggle('on', b.dataset.t === adminTab);
     b.onclick = () => { adminTab = b.dataset.t; renderAdmin(); };
   });
   if(adminTab === 'review') loadReview(); else renderDone();
+}
+
+// 管理端上方統計：已完賽＝審核通過滿 4 項任務；參賽中＝有上傳過照片、但還沒完賽的戶數（規則與後端 xmasTaskSummary_ 相同）
+function updateAdminStats(){
+  if(!$('admDoneN')) return;
+  const units = {};
+  adminRows.filter(r => r.status !== '已取代').forEach(r => {
+    const k = cleanAddrKey(r.addrKey, r.addr) || String(r.addr || r.row);
+    const u = units[k] = units[k] || {};
+    if(r.status !== '通過') return;
+    const id = Number(r.spotId);
+    if(!u[id] || r.row > u[id].row) u[id] = r;   // 同一個地點只算一次，以最後通過的那張為準
+  });
+  const all = Object.values(units);
+  const done = all.filter(u => {
+    const ids = Object.keys(u).map(Number), t3 = ids.filter(id => id >= 31);
+    // 任務三：彩蛋版每戶最多一個算 2 點，其餘都算 1 點
+    const pts = t3.length + (t3.some(id => u[id].variant === 'easter') ? 1 : 0);
+    return ids.length - t3.length + (pts >= 6 ? 1 : 0) >= 4;
+  }).length;
+  $('admDoneN').textContent = done;
+  $('admJoinN').textContent = all.length - done;
 }
 
 async function loadReview(){
@@ -5535,6 +5561,7 @@ function reviewList(){
 }
 
 function renderReview(){
+  updateAdminStats();
   const body = $('adminBody');
   const base = adminRows.filter(r => r.status !== '已取代');
   const cnt = s => base.filter(r => r.status === s && !isStaleReject(r, base)).length;
@@ -5688,7 +5715,7 @@ function bindReviewBtns(root, r, after){
     b.disabled = true;
     try{
       await apiPost('admin_review', {key:adminKey, row:r.row, photoId:r.photoId, variant:nextV});
-      r.variant = nextV;
+      r.variant = nextV; updateAdminStats();
       toast(nextV === 'easter' ? '已改判為「🌟 彩蛋版 (+2)」' : '已改判為「🎁 一般版 (+1)」');
       after('reload');
     }catch(e){
@@ -5851,7 +5878,7 @@ async function review(r, newStatus, btn){
   try{
     // 帶上審核者看到的照片 id：住戶若剛好重傳（同一筆換了照片），後端會拒絕，避免審到舊照片
     await apiPost('admin_review', {key:adminKey, row:r.row, photoId:r.photoId, status:newStatus, note});
-    r.status = newStatus; r.note = note;
+    r.status = newStatus; r.note = note; updateAdminStats();
     toast('已設為「' + (ST_LABEL[newStatus] || newStatus) + '」');
     return 'done';
   }catch(e){
@@ -5939,6 +5966,7 @@ async function renderDone(){
   try{
     const [d, l] = await Promise.all([apiGet('admin_done_list', {key:adminKey}), apiGet('admin_list', {key:adminKey})]);
     doneList = d.list; adminRows = l.rows;
+    updateAdminStats();
   }catch(e){ $('doneInfo').innerHTML = `<div class="banner warn">${esc(e.message)}</div>`; return; }
   const list = doneList;
   $('doneInfo').innerHTML = `<div class="prog-text" style="margin-bottom:4px">目前共 ${list.length} 戶完成</div>
