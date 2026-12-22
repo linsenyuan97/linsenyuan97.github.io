@@ -4693,7 +4693,7 @@ function renderProgress(){
       : [pendN ? `${pendN} 項審核中` : '', rejN ? `${rejN} 項未通過` : ''].filter(Boolean).join('、');
     box.innerHTML = `<div class="fin-tree">
         ${okN >= need
-          ? '<div class="fin-status ok">🎉 恭禧您完成任務，可以點下方的數字，查看是否在名單中</div>'
+          ? '<div class="fin-status ok">🎉 恭喜您完成任務，可以點下方的數字，查看是否在名單中</div>'
           : '<div class="fin-status">⏳ 感謝參與活動，任務目前在審核中，審核約1~2天。再到此網站確認結果</div>'}
         <div style="position:relative"><div id="finTree">${communityTreeHtml()}</div>
         <button type="button" class="fin-replay-btn" id="btnProgReplay" title="重播完成任務慶祝動畫" style="position:absolute;right:0;top:0;z-index:5;display:inline-flex;align-items:center;gap:4px;padding:6px 12px;font-size:12px;font-weight:700;color:#FDE68A;background:rgba(15,61,33,0.85);backdrop-filter:blur(6px);border:1.5px solid #F2B94B;border-radius:999px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.3);transition:all .2s">
@@ -4763,7 +4763,7 @@ function candyGuideHtml(){
       <li>在櫃檯前按下面的按鈕，把畫面給工作人員看</li>
       <li>由<b>工作人員</b>發放糖果並按下確認</li>
     </ol>
-    <div class="cg-note">現在還沒到櫃檯的話，按「稍後再領」即可，之後可從任務進度旁的按鈕再打開。</div>
+    <div class="cg-note">現在還沒到櫃檯的話，按「稍後再領」即可，之後可從首頁的「領取糖果」按鈕再打開。</div>
   </div>`;
 }
 function doneShownKey(){ return me ? `${me.hao}-${me.lou}-${me.zhi}` : ''; }
