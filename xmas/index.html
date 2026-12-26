@@ -119,8 +119,22 @@ select:focus,input:focus{outline:none;border-color:var(--pine)}
 .tabs button{flex:1;height:42px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font-weight:700;font-size:15px;color:var(--ink-soft)}
 .tabs button.on{background:var(--pine);border-color:var(--pine);color:#fff}
 .adm-stats{display:flex;gap:8px;margin-bottom:12px}
-.adm-stats div{flex:1;background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center;font-size:13px;font-weight:700;color:var(--ink-soft)}
+.adm-stats button{font-family:inherit;cursor:pointer;flex:1;background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center;font-size:13px;font-weight:700;color:var(--ink-soft)}
 .adm-stats b{font-size:22px;font-weight:900;color:var(--pine-dark);margin:0 4px}
+.adm-stats button::after{content:"›";font-size:16px;color:var(--ink-muted);margin-left:4px}
+/* 參賽中名單：一戶一塊，6 項任務各一格 */
+.jp-sub{margin:-8px 0 0;font-size:13px;color:var(--ink-soft);line-height:1.6}
+.jp-unit{padding:12px 10px;text-align:left}
+.jp-unit+.jp-unit{border-top:1.5px solid var(--line)}
+.jp-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px;font-size:13px;color:var(--ink-soft)}
+.jp-head b{font-size:16px;color:var(--pine-dark)}
+.jp-head span:last-child{white-space:nowrap;font-weight:900;color:#B45309}
+.jp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.jp-t{border:1.5px solid var(--line);border-radius:8px;padding:5px 4px;text-align:center;font-size:13px;font-weight:700;line-height:1.35;background:#F7F7F5;color:var(--ink-muted)}
+.jp-t em{display:block;font-style:normal;font-size:12px}
+.jp-t.ok{border-color:var(--pine);background:var(--pine-light);color:var(--pine-dark)}
+.jp-t.pend{border-color:#F2B94B;background:#FFFBEB;color:#92400E}
+.jp-t.rej{border-color:#FCA5A5;background:var(--berry-light);color:var(--berry-dark)}
 .filters{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
 .filters .chip{flex:0 0 auto;min-width:0;padding:7px 14px;font-size:13px}
 .rv{display:flex;gap:12px;align-items:flex-start}
@@ -395,6 +409,7 @@ header{background:linear-gradient(95deg,#0F3D21 0%,#1B6B3A 50%,#9B1C1C 100%)!imp
 .admin-clear{border:1.5px solid var(--berry);background:#fff;color:var(--berry);font-size:13px;font-weight:900;padding:5px 12px;border-radius:999px;white-space:nowrap}
 body.is-admin #hdrUserPill{display:none!important}
 body.is-admin .hdr-user-box{cursor:default}
+@media (max-width:420px){body.is-admin .hdr-sleigh{width:88px}}   /* 窄螢幕：雪橇縮小，避免整頁被撐寬、彈窗右邊被切到 */
 body.is-admin #adminTag{
   margin-top:-6px;
   position:relative;
@@ -5477,7 +5492,9 @@ function renderAdmin(){
     }).catch(() => {});   // 讀不到設定就維持隱藏
   }
   $('admin').innerHTML = `<div class="tabs"><button data-t="review">照片審核</button><button data-t="done">完賽名單</button></div><div id="adminBody"></div>`;
-  $('admin').insertAdjacentHTML('afterbegin', '<div class="adm-stats"><div>🎉 已完賽<b id="admDoneN">–</b>戶</div><div>🎄 參賽中<b id="admJoinN">–</b>戶</div></div>');
+  $('admin').insertAdjacentHTML('afterbegin', '<div class="adm-stats"><button type="button" id="admDoneBtn">🎉 已完賽<b id="admDoneN">–</b>戶</button><button type="button" id="admJoinBtn">🎄 參賽中<b id="admJoinN">–</b>戶</button></div>');
+  $('admDoneBtn').onclick = () => { adminTab = 'done'; renderAdmin(); };
+  $('admJoinBtn').onclick = () => { if($('admJoinN').textContent !== '–') showJoinListDialog(); };   // 資料還沒載入完不開
   $('admin').querySelectorAll('.tabs button').forEach(b => {
     b.classList.toggle('on', b.dataset.t === adminTab);
     b.onclick = () => { adminTab = b.dataset.t; renderAdmin(); };
@@ -5485,26 +5502,63 @@ function renderAdmin(){
   if(adminTab === 'review') loadReview(); else renderDone();
 }
 
-// 管理端上方統計：已完賽＝審核通過滿 4 項任務；參賽中＝有上傳過照片、但還沒完賽的戶數（規則與後端 xmasTaskSummary_ 相同）
+// 管理端：每一戶 6 項任務的進度（規則與後端 xmasHouseholdStatus_／xmasTaskSummary_ 相同）
+function adminUnitProgress(){
+  const units = {};
+  adminRows.filter(r => r.status !== '已取代').sort((a, b) => a.row - b.row).forEach(r => {
+    const k = cleanAddrKey(r.addrKey, r.addr) || String(r.addr || r.row);
+    const u = units[k] = units[k] || {key:k, unit:unitOfRow(r), spots:{}};
+    u.name = r.name;
+    const id = Number(r.spotId), old = u.spots[id];
+    if(!old || old.status !== '通過' || r.status === '通過') u.spots[id] = r;   // 同一個地點看最新一張；已通過的不會被後來的蓋掉
+  });
+  return Object.values(units).map(u => {
+    const t3 = Object.values(u.spots).filter(r => Number(r.spotId) >= 31);
+    // 任務三：彩蛋版每戶最多一個算 2 點，其餘都算 1 點
+    const pts = rs => rs.length + (rs.some(r => r.variant === 'easter') ? 1 : 0);
+    const tasks = [1,2,3,4,5,6].map(n => {
+      if(n !== 3){
+        const r = u.spots[n];
+        return r ? {n, cls:ST_CLASS[r.status] || '', label:ST_LABEL[r.status] || r.status, sent:r.status !== '退回'} : {n, cls:'', label:'未上傳', sent:false};
+      }
+      const ok = pts(t3.filter(r => r.status === '通過')), sent = pts(t3.filter(r => r.status !== '退回'));
+      if(ok >= 6) return {n, cls:'ok', label:'通過', sent:true};
+      const cls = sent > ok ? 'pend' : t3.some(r => r.status === '退回') ? 'rej' : '';
+      return {n, cls, label:t3.length ? `${ok}／6${sent > ok ? ' 待審' : cls === 'rej' ? ' 未通過' : ' 通過'}` : '未上傳', sent:sent >= 6};
+    });
+    return {key:u.key, unit:u.unit, name:u.name, tasks, passed:tasks.filter(t => t.cls === 'ok').length, sent:tasks.filter(t => t.sent).length};
+  });
+}
+
+// 管理端上方統計：已完賽＝審核通過滿 4 項任務；參賽中＝有上傳過照片、但還沒完賽的戶數
 function updateAdminStats(){
   if(!$('admDoneN')) return;
-  const units = {};
-  adminRows.filter(r => r.status !== '已取代').forEach(r => {
-    const k = cleanAddrKey(r.addrKey, r.addr) || String(r.addr || r.row);
-    const u = units[k] = units[k] || {};
-    if(r.status !== '通過') return;
-    const id = Number(r.spotId);
-    if(!u[id] || r.row > u[id].row) u[id] = r;   // 同一個地點只算一次，以最後通過的那張為準
-  });
-  const all = Object.values(units);
-  const done = all.filter(u => {
-    const ids = Object.keys(u).map(Number), t3 = ids.filter(id => id >= 31);
-    // 任務三：彩蛋版每戶最多一個算 2 點，其餘都算 1 點
-    const pts = t3.length + (t3.some(id => u[id].variant === 'easter') ? 1 : 0);
-    return ids.length - t3.length + (pts >= 6 ? 1 : 0) >= 4;
-  }).length;
+  const all = adminUnitProgress(), done = all.filter(u => u.passed >= 4).length;
   $('admDoneN').textContent = done;
   $('admJoinN').textContent = all.length - done;
+}
+
+// 點「參賽中」：列出還沒完賽的住戶，每項任務是通過／待審／未通過／未上傳；最接近完賽的排前面
+function showJoinListDialog(){
+  const list = adminUnitProgress().filter(u => u.passed < 4)
+    .sort((a, b) => b.passed - a.passed || b.sent - a.sent || a.unit.localeCompare(b.unit, 'zh-Hant', {numeric:true}));
+  const waitN = list.filter(u => u.sent >= 4).length;
+  const body = list.length ? list.map(u => `<div class="jp-unit">
+      <div class="jp-head"><span><b>${esc(u.unit)}</b>　${esc(u.name)}</span><span>${u.sent >= 4 ? '已送滿 4 項，等審核' : `通過 ${u.passed} 項，還差 ${4 - u.passed} 項`}</span></div>
+      <div class="jp-grid">${u.tasks.map(t => `<div class="jp-t ${t.cls}">任務${TASK_CN[t.n - 1]}<em>${t.label}</em></div>`).join('')}</div>
+    </div>`).join('') : '<div class="empty">目前沒有參賽中的住戶</div>';
+  const ov = document.createElement('div');
+  ov.className = 'overlay show';
+  ov.innerHTML = `<div class="clear-dialog dl-dialog" role="dialog" aria-modal="true" aria-label="參賽中名單">
+      <h3>🎄 參賽中（${list.length} 戶）</h3>
+      <p class="jp-sub">6 項任務通過任 4 項就完賽${waitN ? `<br>其中 ${waitN} 戶已送滿 4 項，等審核` : ''}</p>
+      <div class="dl-wrap">${body}</div>
+      <button class="btn" type="button">關閉</button>
+    </div>`;
+  const close = () => ov.remove();
+  ov.onclick = e => { if(e.target === ov) close(); };
+  ov.querySelector('.btn').onclick = close;
+  document.body.appendChild(ov);
 }
 
 async function loadReview(){
