@@ -120,7 +120,8 @@ select:focus,input:focus{outline:none;border-color:var(--pine)}
 .tabs button.on{background:var(--pine);border-color:var(--pine);color:#fff}
 .adm-stats{display:flex;gap:8px;margin-bottom:12px}
 .adm-stats button{font-family:inherit;cursor:pointer;flex:1;background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center;font-size:13px;font-weight:700;color:var(--ink-soft)}
-.adm-stats b{font-size:22px;font-weight:900;color:var(--pine-dark);margin:0 4px}
+.adm-stats b{font-size:22px;font-weight:900;color:#1D4ED8;margin:0 4px;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}   /* 數字用連結樣式，看得出可以點 */
+.adm-stats button:hover,.adm-stats button:active{border-color:#1D4ED8;background:#EFF6FF}
 .adm-stats button::after{content:"›";font-size:16px;color:var(--ink-muted);margin-left:4px}
 /* 參賽中名單：一戶一塊，6 項任務各一格 */
 .jp-sub{margin:-8px 0 0;font-size:13px;color:var(--ink-soft);line-height:1.6}
